@@ -126,10 +126,11 @@ function isTableStart(lines: string[], index: number): boolean {
 
 function isBlockStart(lines: string[], index: number): boolean {
   const line = lines[index];
+  const trimmed = line.trim();
   return (
     CODE_FENCE_RE.test(line) ||
-    HEADING_RE.test(line) ||
-    HR_RE.test(line.trim()) ||
+    HEADING_RE.test(trimmed) ||
+    HR_RE.test(trimmed) ||
     UL_RE.test(line) ||
     OL_RE.test(line) ||
     BLOCKQUOTE_RE.test(line) ||
@@ -231,7 +232,7 @@ export function parseMarkdownBlocks(rawText: string): MarkdownBlock[] {
     while (
       i < lines.length &&
       lines[i].trim() !== '' &&
-      !isBlockStart(lines, i)
+      (paraLines.length === 0 || !isBlockStart(lines, i))
     ) {
       paraLines.push(lines[i]);
       i += 1;

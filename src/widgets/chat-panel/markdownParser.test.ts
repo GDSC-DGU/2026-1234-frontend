@@ -123,4 +123,16 @@ describe('parseMarkdownBlocks', () => {
       { type: 'code', lang: 'text', content: '정문 -> 신공학관' },
     ]);
   });
+
+  it('빈 헤딩 마커 줄이 있어도 무한 루프 없이 단락으로 안전하게 처리한다', () => {
+    const md = ['# ', '##   ', '본문 시작', '  ### 들여쓴 제목', '#### \t'].join(
+      '\n'
+    );
+
+    expect(parseMarkdownBlocks(md)).toEqual([
+      { type: 'paragraph', lines: ['# ', '##   ', '본문 시작'] },
+      { type: 'heading', level: 3, lines: ['들여쓴 제목'] },
+      { type: 'paragraph', lines: ['#### \t'] },
+    ]);
+  });
 });
