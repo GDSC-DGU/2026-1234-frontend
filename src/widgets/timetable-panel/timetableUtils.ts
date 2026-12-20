@@ -1,5 +1,5 @@
 import { formatFloorLabel } from '../../shared/api/apiClient';
-import { Course, Day } from '../../shared/types/timetable';
+import { Course, CourseInput, Day } from '../../shared/types/timetable';
 
 export const DAY_ORDER: Day[] = [
   'MON',
@@ -190,4 +190,66 @@ export function layoutDayCourses(dayCourses: Course[]): LaidOutCourse[] {
   flushCluster();
 
   return result;
+}
+
+/**
+ * 과목명(앞뒤 공백 제거 기준)이 일치하고 서버 ID가 있는 수업 목록을 반환한다.
+ */
+export function findSameNameCourses(
+  courses: Course[],
+  targetName: string
+): Course[] {
+  const normalized = targetName.trim();
+  if (!normalized) return [];
+  return courses.filter(
+    (c) => c.id !== null && c.name.trim() === normalized
+  );
+}
+
+/**
+ * 같은 과목명을 가진 다른 시간대 수업 목록을 반환한다.
+ */
+export function findSiblingCourses(
+  courses: Course[],
+  targetCourseId: number,
+  targetName: string
+): Course[] {
+  return findSameNameCourses(courses, targetName).filter(
+    (c) => c.id !== targetCourseId
+  );
+}
+
+export interface SharedCourseMetadata {
+  name: string;
+  buildingName: string | null;
+  roomNumber: string | null;
+  roomDescription: string | null;
+}
+
+/**
+ * 같은 과목의 다른 시간대 수업에 과목명·강의실 정보만 반영하는 PUT 페이로드를 만든다.
+ * 각 수업의 고유 요일·시간·weeks는 유지하고, 건물·호실이 바뀐 경우에만 원본 room 문자열을 비운다.
+ */
+export function buildSiblingUpdatePayload(
+  sibling: Course,
+  shared: SharedCourseMetadata
+): CourseInput {
+  const prevBuilding = (sibling.buildingName ?? '').trim();
+  const prevRoomNumber = (sibling.roomNumber ?? '').trim();
+  const nextBuilding = (shared.buildingName ?? '').trim();
+  const nextRoomNumber = (shared.roomNumber ?? '').trim();
+  const roomFieldsChanged =
+    nextBuilding !== prevBuilding || nextRoomNumber !== prevRoomNumber;
+
+  return {
+    name: shared.name.trim(),
+    day: sibling.day,
+    startTime: sibling.startTime,
+    endTime: sibling.endTime,
+    buildingName: nextBuilding || null,
+    roomNumber: nextRoomNumber || null,
+    roomDescription: (shared.roomDescription ?? '').trim() || null,
+    weeks: sibling.weeks ?? null,
+    room: roomFieldsChanged ? null : (sibling.room ?? null),
+  };
 }
