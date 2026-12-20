@@ -22,3 +22,15 @@ export function useBuildingsQuery(useMock: boolean) {
     staleTime: MAP_STALE_TIME_MS,
   });
 }
+
+export function useLiveBuildingsQuery(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.buildings(false),
+    queryFn: async () => {
+      const res = await fetchBuildings({ forceLive: true });
+      return res.items;
+    },
+    enabled,
+    staleTime: MAP_STALE_TIME_MS,
+  });
+}

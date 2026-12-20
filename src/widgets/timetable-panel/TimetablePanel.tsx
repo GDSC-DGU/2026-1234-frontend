@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { TimetableApiError } from '../../shared/api/timetableApi';
+import { useLiveBuildingsQuery } from '../../shared/api/useMapQueries';
 import {
   invalidateTimetableAndNextCourse,
   useClearTimetableMutation,
@@ -8,6 +9,7 @@ import {
   useTimetableQuery,
   useUpdateCourseMutation,
 } from '../../shared/api/useTimetableQueries';
+import { useRouteUiStore } from '../../shared/store/useRouteUiStore';
 import { BuildingSummary } from '../../shared/types/api';
 import {
   Course,
@@ -51,7 +53,12 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
   onClose,
   onOpenRouteOnMap,
 }) => {
+  const useMock = useRouteUiStore((s) => s.useMock);
   const timetableQuery = useTimetableQuery(isAuthenticated);
+  const liveBuildingsQuery = useLiveBuildingsQuery(isAuthenticated);
+  const timetableBuildings = useMock
+    ? (liveBuildingsQuery.data ?? [])
+    : (liveBuildingsQuery.data ?? buildings);
   const createCourseMutation = useCreateCourseMutation();
   const updateCourseMutation = useUpdateCourseMutation();
   const deleteCourseMutation = useDeleteCourseMutation();
@@ -349,7 +356,7 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
                 form={form}
                 formError={formError}
                 saving={saving}
-                buildings={buildings}
+                buildings={timetableBuildings}
                 onChangeForm={setForm}
                 onSubmit={handleSubmitForm}
                 onDelete={

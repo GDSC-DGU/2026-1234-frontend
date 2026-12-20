@@ -44,13 +44,11 @@ export type AppendAssistantMessageFn = (
 
 interface UseMapNavigationOptions {
   hasMessages: boolean;
-  setIsLoading: (loading: boolean) => void;
   appendAssistantMessage: AppendAssistantMessageFn;
 }
 
 export function useMapNavigation({
   hasMessages,
-  setIsLoading,
   appendAssistantMessage,
 }: UseMapNavigationOptions) {
   const useMock = useRouteUiStore((s) => s.useMock);
@@ -89,6 +87,7 @@ export function useMapNavigation({
   const mapLoadError = mapInfoQuery.error ?? buildingsQuery.error;
 
   const [routeServerError, setRouteServerError] = useState<boolean>(false);
+  const [isRouteLoading, setIsRouteLoading] = useState<boolean>(false);
   const hasServerError = routeServerError || Boolean(mapLoadError);
   const [selectedBuilding, setSelectedBuilding] =
     useState<BuildingDetailResponse | null>(null);
@@ -128,10 +127,12 @@ export function useMapNavigation({
 
   const bumpRequestId = useCallback(() => {
     requestIdRef.current += 1;
+    setIsRouteLoading(false);
   }, []);
 
   const clearNavigationView = useCallback(() => {
     requestIdRef.current += 1;
+    setIsRouteLoading(false);
     clearRouteSelection();
     setRouteResult(null);
     setSelectedBuilding(null);
@@ -213,7 +214,7 @@ export function useMapNavigation({
     usedDefaultOrigin = false
   ) => {
     const reqId = ++requestIdRef.current;
-    setIsLoading(true);
+    setIsRouteLoading(true);
     setArtifactError(null);
     try {
       const res = await calculateRoute({
@@ -281,13 +282,14 @@ export function useMapNavigation({
             : undefined,
       });
     } finally {
-      if (reqId === requestIdRef.current) setIsLoading(false);
+      if (reqId === requestIdRef.current) setIsRouteLoading(false);
     }
   };
 
   const handleOpenArtifact = (payload: ChatArtifactPayload) => {
     if (payload.kind === 'CARDS' && payload.cards) {
       requestIdRef.current += 1;
+      setIsRouteLoading(false);
       openNoticeArtifact({
         artifactId: payload.id,
         cards: payload.cards,
@@ -298,6 +300,7 @@ export function useMapNavigation({
 
     if (payload.kind === 'NOTICE') {
       requestIdRef.current += 1;
+      setIsRouteLoading(false);
       openNoticeArtifact({ artifactId: payload.id });
       return;
     }
@@ -309,6 +312,7 @@ export function useMapNavigation({
       payload.toPlace
     ) {
       requestIdRef.current += 1;
+      setIsRouteLoading(false);
       applyRouteState(
         payload.fromPlace,
         payload.toPlace,
@@ -320,6 +324,7 @@ export function useMapNavigation({
       );
     } else if (payload.kind === 'BUILDING' && payload.buildingDetail) {
       requestIdRef.current += 1;
+      setIsRouteLoading(false);
       setSelectedBuilding(payload.buildingDetail);
       openBuildingArtifact({
         title: `${payload.buildingDetail.name} 정보`,
@@ -340,7 +345,7 @@ export function useMapNavigation({
     });
     if (!fromPlace || !toPlace) return;
     const reqId = ++requestIdRef.current;
-    setIsLoading(true);
+    setIsRouteLoading(true);
     setArtifactError(null);
     try {
       const res = await calculateRoute({
@@ -360,7 +365,7 @@ export function useMapNavigation({
       if (reqId !== requestIdRef.current) return;
       if (err instanceof ApiClientError) setArtifactError(err.message);
     } finally {
-      if (reqId === requestIdRef.current) setIsLoading(false);
+      if (reqId === requestIdRef.current) setIsRouteLoading(false);
     }
   };
 
@@ -397,6 +402,7 @@ export function useMapNavigation({
     const target = mapPickTarget;
     if (!target) return;
     const reqId = ++requestIdRef.current;
+    setIsRouteLoading(false);
     try {
       const nearest = await fetchNearestPlace({ x, y, floor: 0 });
       if (reqId !== requestIdRef.current) return;
@@ -410,6 +416,7 @@ export function useMapNavigation({
 
   const handleSelectBuildingOnMap = async (buildingId: number) => {
     const reqId = ++requestIdRef.current;
+    setIsRouteLoading(false);
     try {
       const detail = await fetchBuildingDetail(buildingId);
       if (reqId !== requestIdRef.current) return;
@@ -428,6 +435,7 @@ export function useMapNavigation({
     target: 'FROM' | 'TO'
   ) => {
     const reqId = ++requestIdRef.current;
+    setIsRouteLoading(false);
     setArtifactError(null);
     try {
       const res = await searchPlaces({ q: buildingName, limit: 20 });
@@ -458,6 +466,7 @@ export function useMapNavigation({
   ): ChatArtifactPayload | null => {
     if (!info.route) return null;
     requestIdRef.current += 1;
+    setIsRouteLoading(false);
     const { summary, segments } = info.route;
     const firstSeg = segments[0];
     const lastSeg = segments[segments.length - 1];
@@ -522,6 +531,7 @@ export function useMapNavigation({
     mapInfo,
     buildings,
     landmarks,
+    isRouteLoading,
     hasServerError,
     displayedArtifactError,
     routeResult,

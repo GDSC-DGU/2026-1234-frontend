@@ -111,7 +111,7 @@ export const NextCourseBanner: React.FC<NextCourseBannerProps> = ({
     setOriginSearchError(null);
     const timer = window.setTimeout(() => {
       setSearchingOrigin(true);
-      void searchPlaces({ q, limit: 8 })
+      void searchPlaces({ q, limit: 8, forceLive: true })
         .then((res) => {
           if (!cancelled) {
             setOriginResults(res.items);
@@ -153,9 +153,26 @@ export const NextCourseBanner: React.FC<NextCourseBannerProps> = ({
       </div>
 
       {errorText ? (
-        <p className="timetable-form-error" role="alert">
-          {errorText}
-        </p>
+        <div>
+          <p className="timetable-form-error" role="alert">
+            {errorText}
+          </p>
+          {selectedOrigin && (
+            <button
+              type="button"
+              className="timetable-text-btn"
+              onClick={() => {
+                setSelectedOrigin(null);
+                setOriginQuery('');
+                setOriginResults([]);
+                setOriginSearchError(null);
+                setOriginPickerOpen(false);
+              }}
+            >
+              자동 출발지로 되돌리기
+            </button>
+          )}
+        </div>
       ) : loading && !nextInfo ? (
         <p className="next-course-message">다음 수업과 경로를 계산하고 있어요...</p>
       ) : nextInfo ? (

@@ -125,8 +125,9 @@ export async function searchPlaces(params: {
   category?: PlaceCategory;
   buildingId?: number;
   limit?: number;
+  forceLive?: boolean;
 }): Promise<PlaceListResponse> {
-  if (runtimeUseMock) {
+  if (runtimeUseMock && !params.forceLive) {
     const { filterMockPlaces } = await loadMockApiV1Data();
     return filterMockPlaces(params);
   }
@@ -199,8 +200,10 @@ export async function calculateRoute(
 }
 
 // 5. GET /buildings
-export async function fetchBuildings(): Promise<BuildingListResponse> {
-  if (runtimeUseMock) {
+export async function fetchBuildings(options?: {
+  forceLive?: boolean;
+}): Promise<BuildingListResponse> {
+  if (runtimeUseMock && !options?.forceLive) {
     const { MOCK_BUILDINGS } = await loadMockApiV1Data();
     return { items: MOCK_BUILDINGS };
   }

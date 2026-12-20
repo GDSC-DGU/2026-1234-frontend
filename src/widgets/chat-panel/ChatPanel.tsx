@@ -32,6 +32,7 @@ interface ChatPanelProps {
   showRouteOptions: boolean;
   isLoading: boolean;
   isLoadingConversation?: boolean;
+  isDeletingActiveConversation?: boolean;
   useMock: boolean;
   isAuthenticated: boolean;
   authLoading: boolean;
@@ -105,6 +106,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   showRouteOptions,
   isLoading,
   isLoadingConversation = false,
+  isDeletingActiveConversation = false,
   useMock,
   isAuthenticated,
   authLoading,
@@ -128,7 +130,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages.length, isLoading]);
 
-  const isInputBusy = isLoading || isLoadingConversation;
+  const isInputBusy =
+    isLoading || isLoadingConversation || isDeletingActiveConversation;
 
   const composerPlaceholder = isAuthenticated
     ? '학식, 공지, 캠퍼스 생활 무엇이든 물어보세요'

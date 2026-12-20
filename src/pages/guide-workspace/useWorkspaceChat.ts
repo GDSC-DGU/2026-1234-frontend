@@ -94,10 +94,21 @@ export function useWorkspaceChat({
 
   const conversationsQuery = useConversationsQuery(currentUser !== null);
   const conversations = currentUser ? (conversationsQuery.data ?? []) : [];
+  const conversationsStatus: 'idle' | 'loading' | 'error' | 'loaded' = !currentUser
+    ? 'idle'
+    : conversationsQuery.isError
+    ? 'error'
+    : conversationsQuery.isPending
+    ? 'loading'
+    : 'loaded';
+  const retryConversations = useCallback(() => {
+    void conversationsQuery.refetch();
+  }, [conversationsQuery]);
   const deleteConversationMutation = useDeleteConversationMutation();
 
   const chatSessionVersionRef = useRef(0);
   const activeConversationIdRef = useRef<number | null>(null);
+  const loadingConversationIdRef = useRef<number | null>(null);
   const currentUserIdRef = useRef<number | null>(currentUser?.id ?? null);
   const deletingIdsRef = useRef<Set<number>>(new Set());
   const sendingSessionVerRef = useRef<number | null>(null);
@@ -114,6 +125,7 @@ export function useWorkspaceChat({
     (opts?: { clearMessages?: boolean }) => {
       chatSessionVersionRef.current += 1;
       activeConversationIdRef.current = null;
+      loadingConversationIdRef.current = null;
       sendingSessionVerRef.current = null;
       setActiveConversationId(null);
       if (opts?.clearMessages) {
@@ -163,6 +175,7 @@ export function useWorkspaceChat({
 
   const handleSelectConversation = async (convId: number) => {
     const sessionVer = ++chatSessionVersionRef.current;
+    loadingConversationIdRef.current = convId;
     mapNav.bumpRequestId();
     setIsLoading(false);
     setIsLoadingConversation(true);
@@ -170,6 +183,7 @@ export function useWorkspaceChat({
     try {
       const detail = await fetchConversationDetail(convId);
       if (sessionVer !== chatSessionVersionRef.current) return;
+      loadingConversationIdRef.current = null;
       activeConversationIdRef.current = detail.id;
       setActiveConversationId(detail.id);
       setMessages(
@@ -197,13 +211,19 @@ export function useWorkspaceChat({
       }
     } finally {
       if (sessionVer === chatSessionVersionRef.current) {
+        loadingConversationIdRef.current = null;
         setIsLoadingConversation(false);
       }
     }
   };
 
   const clearDeletedActiveConversation = (convId: number) => {
-    if (activeConversationIdRef.current !== convId) return;
+    if (
+      activeConversationIdRef.current !== convId &&
+      loadingConversationIdRef.current !== convId
+    ) {
+      return;
+    }
     const currentArtifact = useWorkspaceUiStore.getState().artifact;
     resetChatSession({ clearMessages: true });
     mapNav.clearNavigationView();
@@ -385,6 +405,9 @@ export function useWorkspaceChat({
             setActiveConversationId(null);
             void invalidateConversationsCache();
           }
+          if (err.code === 'DAILY_LIMIT_EXCEEDED') {
+            updateRemainingToday(currentUser.id, 0);
+          }
           appendAssistantMessage(err.message, { isError: true });
         } else {
           appendAssistantMessage(
@@ -427,11 +450,18 @@ export function useWorkspaceChat({
     });
   };
 
+  const isDeletingActiveConversation =
+    activeConversationId !== null &&
+    deletingConversationIds.has(activeConversationId);
+
   return {
     conversations,
+    conversationsStatus,
+    retryConversations,
     activeConversationId,
     isLoadingConversation,
     deletingConversationIds,
+    isDeletingActiveConversation,
     resetChatSession,
     selectSection,
     handleSelectConversation,

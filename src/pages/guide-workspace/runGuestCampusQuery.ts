@@ -133,7 +133,6 @@ export async function runGuestCampusQuery(
       if (isStale()) return;
 
       if (!resolvedFrom || !resolvedTo) {
-        setIsLoading(false);
         const missing = !resolvedFrom
           ? intent.fromQuery || '출발지'
           : intent.toQuery;
@@ -159,7 +158,6 @@ export async function runGuestCampusQuery(
       );
     } catch (err) {
       if (isStale()) return;
-      setIsLoading(false);
       const isConnErr =
         err instanceof ApiClientError && err.code === 'INTERNAL_ERROR';
       if (isConnErr) mapNav.setRouteServerError(true);
@@ -172,6 +170,10 @@ export async function runGuestCampusQuery(
         isError: true,
         canFallbackToMock: !useMock,
       });
+    } finally {
+      if (!isStale()) {
+        setIsLoading(false);
+      }
     }
     return;
   }

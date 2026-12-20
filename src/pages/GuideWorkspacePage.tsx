@@ -65,7 +65,7 @@ export const GuideWorkspacePage: React.FC = () => {
   const resetWorkspaceUi = useWorkspaceUiStore((s) => s.resetWorkspaceUi);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isChatLoading, setIsChatLoading] = useState<boolean>(false);
 
   const appendAssistantMessage = useCallback(
     (
@@ -87,7 +87,6 @@ export const GuideWorkspacePage: React.FC = () => {
 
   const mapNav = useMapNavigation({
     hasMessages: messages.length > 0,
-    setIsLoading,
     appendAssistantMessage,
   });
 
@@ -111,7 +110,7 @@ export const GuideWorkspacePage: React.FC = () => {
     updateRemainingToday: auth.updateRemainingToday,
     setMessages,
     appendAssistantMessage,
-    setIsLoading,
+    setIsLoading: setIsChatLoading,
     mapNav,
   });
 
@@ -141,6 +140,7 @@ export const GuideWorkspacePage: React.FC = () => {
           active={activeSection}
           recentItems={recentItems}
           conversations={chat.conversations}
+          conversationsStatus={chat.conversationsStatus}
           activeConversationId={chat.activeConversationId}
           deletingConversationIds={chat.deletingConversationIds}
           user={auth.currentUser}
@@ -151,6 +151,7 @@ export const GuideWorkspacePage: React.FC = () => {
           onSelectRecent={handleSelectRecent}
           onSelectConversation={(id) => void chat.handleSelectConversation(id)}
           onDeleteConversation={(id) => void chat.handleDeleteConversation(id)}
+          onRetryConversations={chat.retryConversations}
           onSignIn={() => void auth.handleSignIn()}
           onSignOut={() => setIsLogoutConfirmOpen(true)}
           onRetryLiveServer={mapNav.handleRetryLiveServer}
@@ -193,6 +194,7 @@ export const GuideWorkspacePage: React.FC = () => {
             active={activeSection}
             recentItems={recentItems}
             conversations={chat.conversations}
+            conversationsStatus={chat.conversationsStatus}
             activeConversationId={chat.activeConversationId}
             deletingConversationIds={chat.deletingConversationIds}
             user={auth.currentUser}
@@ -207,6 +209,7 @@ export const GuideWorkspacePage: React.FC = () => {
             onDeleteConversation={(id) =>
               void chat.handleDeleteConversation(id)
             }
+            onRetryConversations={chat.retryConversations}
             onSignIn={() => void auth.handleSignIn()}
             onSignOut={() => {
               setMobileMenuOpen(false);
@@ -224,8 +227,9 @@ export const GuideWorkspacePage: React.FC = () => {
         isArtifactOpen={artifact !== null}
         mobileChatTitle={artifactTitle}
         showRouteOptions={artifact === 'map'}
-        isLoading={isLoading}
+        isLoading={isChatLoading}
         isLoadingConversation={chat.isLoadingConversation}
+        isDeletingActiveConversation={chat.isDeletingActiveConversation}
         useMock={useMock}
         isAuthenticated={auth.currentUser !== null}
         authLoading={auth.authLoading}
@@ -285,7 +289,11 @@ export const GuideWorkspacePage: React.FC = () => {
               items={PORTAL_NOTICE_ITEMS}
               cards={activeCards}
               title={activeCardsTitle}
-              disabled={isLoading || chat.isLoadingConversation}
+              disabled={
+                isChatLoading ||
+                chat.isLoadingConversation ||
+                chat.isDeletingActiveConversation
+              }
               onClose={closeArtifact}
               onSelectPrompt={(prompt) => void chat.handleSendMessage(prompt)}
             />
