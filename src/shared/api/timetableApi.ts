@@ -26,6 +26,10 @@ export function getTimetableErrorMessage(code: TimetableErrorCode): string {
   switch (code) {
     case 'UNAUTHORIZED':
       return '로그인이 필요하거나 세션이 만료되었어요. 다시 로그인해 주세요.';
+    case 'FORBIDDEN':
+      return '이 기능에 접근할 권한이 없어요.';
+    case 'EMAIL_NOT_ALLOWED':
+      return '허용되지 않은 이메일 계정이에요. 학교 이메일로 로그인해 주세요.';
     case 'VALIDATION_ERROR':
       return '입력값을 확인해 주세요. 과목명, 요일, 시작·종료 시간(종료가 시작보다 늦어야 함)이 올바른지 확인이 필요해요.';
     case 'TOO_MANY_COURSES':

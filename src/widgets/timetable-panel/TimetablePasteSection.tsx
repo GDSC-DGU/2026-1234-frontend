@@ -9,6 +9,8 @@ import { Course, CourseInput } from '../../shared/types/timetable';
 import { Icon } from '../../shared/ui/Icon';
 import { DAY_LABELS } from './timetableUtils';
 
+const MAX_TIMETABLE_COURSES = 100;
+
 interface TimetablePasteSectionProps {
   existingCount: number;
   existingStatus: 'idle' | 'loading' | 'loaded' | 'error';
@@ -74,8 +76,17 @@ export const TimetablePasteSection: React.FC<TimetablePasteSectionProps> = ({
     );
   };
 
+  const exceedsMaxCourses =
+    parsedCourses !== null && parsedCourses.length > MAX_TIMETABLE_COURSES;
+
   const handleSaveAll = async () => {
     if (!parsedCourses || parsedCourses.length === 0) return;
+    if (parsedCourses.length > MAX_TIMETABLE_COURSES) {
+      setErrorText(
+        `최대 ${MAX_TIMETABLE_COURSES}개까지 등록할 수 있어요. ${parsedCourses.length - MAX_TIMETABLE_COURSES}개를 제외한 뒤 다시 시도해 주세요.`
+      );
+      return;
+    }
     setSaving(true);
     setErrorText(null);
     try {
@@ -239,6 +250,15 @@ export const TimetablePasteSection: React.FC<TimetablePasteSectionProps> = ({
                 </p>
               ) : null}
 
+              {exceedsMaxCourses && (
+                <p className="timetable-form-error" role="alert">
+                  최대 {MAX_TIMETABLE_COURSES}개까지 등록할 수 있어요. 현재{' '}
+                  {parsedCourses.length}개이므로{' '}
+                  {parsedCourses.length - MAX_TIMETABLE_COURSES}개를 제외한 뒤
+                  등록해 주세요.
+                </p>
+              )}
+
               <div className="timetable-paste-actions">
                 <button
                   type="button"
@@ -246,6 +266,7 @@ export const TimetablePasteSection: React.FC<TimetablePasteSectionProps> = ({
                   onClick={() => void handleSaveAll()}
                   disabled={
                     saving ||
+                    exceedsMaxCourses ||
                     (existingStatus !== 'loaded' && !confirmReplaceOnUnknown)
                   }
                 >

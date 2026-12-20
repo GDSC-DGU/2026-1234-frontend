@@ -23,7 +23,10 @@ export const BuildingDetailPanel: React.FC<BuildingDetailPanelProps> = ({
     building.facilities.length === 0
       ? '등록된 편의시설 없음'
       : building.facilities
-          .map((fac) => `${fac.name}(${fac.floorDescription})`)
+          .map((fac) => {
+            const floorDesc = fac.floorDescription?.trim();
+            return floorDesc ? `${fac.name}(${floorDesc})` : fac.name;
+          })
           .join(' · ');
 
   return (

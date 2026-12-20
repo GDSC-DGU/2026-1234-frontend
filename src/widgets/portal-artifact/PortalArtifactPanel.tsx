@@ -22,6 +22,38 @@ interface PortalArtifactPanelProps {
   onSelectPrompt: (prompt: string) => void;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isCafeteriaMenuCardUi(ui: unknown): ui is CafeteriaMenuCardUi {
+  return isRecord(ui) && Array.isArray(ui.cafeterias);
+}
+
+function isNoticeSearchCardUi(ui: unknown): ui is NoticeSearchCardUi {
+  return isRecord(ui) && Array.isArray(ui.items);
+}
+
+function isNoticeDetailCardUi(ui: unknown): ui is NoticeDetailCardUi {
+  return isRecord(ui) && typeof ui.title === 'string';
+}
+
+const NOTICE_BOARD_LABELS: Record<string, string> = {
+  general: '일반',
+  academic: '학사',
+  scholarship: '장학',
+  admission: '입시',
+  research: '학술',
+  event: '불교행사',
+  international: '국제교류',
+  foreign_student: '유학생',
+  safety: '안전',
+};
+
+function getNoticeBoardLabel(board: string): string {
+  return NOTICE_BOARD_LABELS[board] ?? board;
+}
+
 function toSafeExternalUrl(raw?: string | null): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
@@ -58,10 +90,12 @@ function renderCafeteriaCard(ui: CafeteriaMenuCardUi, idx: number) {
               <strong>{cafeteria.name}</strong>
               {cafeteria.closed && <span className="portal-closed-badge">휴무</span>}
             </div>
-            {!cafeteria.closed && cafeteria.meals.length > 0 && (
+            {!cafeteria.closed &&
+              Array.isArray(cafeteria.meals) &&
+              cafeteria.meals.length > 0 && (
               <div className="portal-meal-list">
                 {cafeteria.meals.map((m, mIdx) => (
-                  <div key={`${m.meal}-${m.corner}-${mIdx}`} className="portal-meal-row">
+                  <div key={`${m.meal}-${m.corner ?? ''}-${mIdx}`} className="portal-meal-row">
                     <div className="portal-meal-meta">
                       <b>{m.meal}</b>
                       {m.corner && <span>{m.corner}</span>}
@@ -110,7 +144,7 @@ function renderNoticeSearchCard(ui: NoticeSearchCardUi, idx: number) {
             const content = (
               <>
                 <div className="portal-notice-meta">
-                  <b>{notice.board}</b>
+                  <b>{getNoticeBoardLabel(notice.board)}</b>
                   {notice.pinned && <span className="portal-pin-badge">고정</span>}
                   <small>{notice.date}</small>
                   {notice.views !== undefined && <small>조회 {notice.views}</small>}
@@ -158,7 +192,7 @@ function renderNoticeDetailCard(ui: NoticeDetailCardUi, idx: number) {
         </div>
       </div>
 
-      {ui.attachments && ui.attachments.length > 0 && (
+      {Array.isArray(ui.attachments) && ui.attachments.length > 0 && (
         <div className="portal-attachments">
           <span className="portal-attachments-label">첨부파일</span>
           {ui.attachments.map((file, fIdx) => {
@@ -233,23 +267,23 @@ export const PortalArtifactPanel: React.FC<PortalArtifactPanelProps> = ({
       {hasCards ? (
         <div className="portal-cards-body">
           {cards!.map((card, idx) => {
-            if (card.toolName === 'cafeteria_get_menu') {
-              return renderCafeteriaCard(
-                card.ui as unknown as CafeteriaMenuCardUi,
-                idx
-              );
+            if (
+              card.toolName === 'cafeteria_get_menu' &&
+              isCafeteriaMenuCardUi(card.ui)
+            ) {
+              return renderCafeteriaCard(card.ui, idx);
             }
-            if (card.toolName === 'notice_search') {
-              return renderNoticeSearchCard(
-                card.ui as unknown as NoticeSearchCardUi,
-                idx
-              );
+            if (
+              card.toolName === 'notice_search' &&
+              isNoticeSearchCardUi(card.ui)
+            ) {
+              return renderNoticeSearchCard(card.ui, idx);
             }
-            if (card.toolName === 'notice_get_detail') {
-              return renderNoticeDetailCard(
-                card.ui as unknown as NoticeDetailCardUi,
-                idx
-              );
+            if (
+              card.toolName === 'notice_get_detail' &&
+              isNoticeDetailCardUi(card.ui)
+            ) {
+              return renderNoticeDetailCard(card.ui, idx);
             }
             return (
               <section key={`${card.toolName}-${idx}`} className="portal-card">

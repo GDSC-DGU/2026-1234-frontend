@@ -28,9 +28,23 @@ export const CourseForm: React.FC<CourseFormProps> = ({
   onClose,
 }) => {
   const sortedBuildingNames = useMemo(() => {
-    const names = buildings.map((b) => b.name);
-    if (form.buildingName && !names.includes(form.buildingName)) {
-      return [form.buildingName, ...names];
+    const names: string[] = [];
+    const seen = new Set<string>();
+    const pushUnique = (name: string) => {
+      if (!seen.has(name)) {
+        seen.add(name);
+        names.push(name);
+      }
+    };
+    if (form.buildingName) {
+      pushUnique(form.buildingName);
+    }
+    for (const b of buildings) {
+      pushUnique(b.name);
+      if (b.name === '사회과학관·경영관') {
+        pushUnique('사회과학관');
+        pushUnique('경영관');
+      }
     }
     return names;
   }, [buildings, form.buildingName]);
@@ -150,6 +164,7 @@ export const CourseForm: React.FC<CourseFormProps> = ({
               }))
             }
             placeholder="예: 5145"
+            maxLength={20}
           />
         </label>
       </div>
@@ -166,6 +181,7 @@ export const CourseForm: React.FC<CourseFormProps> = ({
             }))
           }
           placeholder="예: 실습실, 교수님 연구실 옆"
+          maxLength={100}
         />
       </label>
 

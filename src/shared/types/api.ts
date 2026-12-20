@@ -163,7 +163,7 @@ export interface BuildingFloorInfo {
 export interface BuildingFacilityInfo {
   type: FacilityType;
   name: string;
-  floorDescription: string;
+  floorDescription: string | null;
 }
 
 export interface BuildingDetailResponse {

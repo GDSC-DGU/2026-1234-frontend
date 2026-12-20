@@ -19,8 +19,8 @@ export function buildPortalReply(topic: PortalTopic): {
     case 'CAFETERIA':
       return {
         text:
-          '오늘의 학생식당 메뉴 조회 기능은 캠퍼스 포털 확장 단계에서 연동 준비 중이에요.\n' +
-          '대신 상록원 위치나 가는 길은 지도 아티팩트에서 바로 안내해 드릴 수 있습니다.',
+          '로그인하면 AI 채팅으로 오늘의 학생식당(상록원·남산학사 등) 메뉴를 바로 조회할 수 있어요.\n' +
+          '지금은 상록원 위치나 가는 길을 지도 아티팩트에서 바로 안내해 드릴 수 있습니다.',
         suggestions: ['후문에서 상록원 가는 길 알려줘', '상록원 정보 알려줘'],
       };
     case 'LIBRARY':
@@ -33,8 +33,8 @@ export function buildPortalReply(topic: PortalTopic): {
     case 'NOTICE':
       return {
         text:
-          '이번 주 학사 일정과 주요 공지 요약은 포털 통합 단계에서 연결될 예정이에요.\n' +
-          '오른쪽 공지 아티팩트에서 예정 안내 항목을 확인하거나 관련 건물로 이동할 수 있습니다.',
+          '로그인하면 AI 채팅으로 학사·장학·일반 등 학교 공지 검색과 본문 요약을 바로 확인할 수 있어요.\n' +
+          '오른쪽 안내 패널에서 추천 질문을 눌러 보거나 관련 건물로 이동할 수 있습니다.',
         suggestions: [
           '혜화관에서 신공학관 3층까지 길 알려줘',
           '정문에서 중앙도서관 가는 길',
@@ -104,7 +104,10 @@ export function formatBuildingReply(detail: BuildingDetailResponse): string {
   const facilities =
     detail.facilities.length > 0
       ? detail.facilities
-          .map((fac) => `${fac.name}(${fac.floorDescription})`)
+          .map((fac) => {
+            const floorDesc = fac.floorDescription?.trim();
+            return floorDesc ? `${fac.name}(${floorDesc})` : fac.name;
+          })
           .join(', ')
       : '등록된 편의시설 없음';
 

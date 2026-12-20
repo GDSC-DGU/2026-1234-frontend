@@ -11,12 +11,17 @@ import type { UserResponse } from '../../shared/types/portal';
 
 const REMAINING_QUOTA_STORAGE_KEY = 'akobot_remaining_today_v1';
 
-function getLocalDateKey(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+function getKstDateKey(date: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const year = parts.find((p) => p.type === 'year')?.value ?? '1970';
+  const month = parts.find((p) => p.type === 'month')?.value ?? '01';
+  const day = parts.find((p) => p.type === 'day')?.value ?? '01';
+  return `${year}-${month}-${day}`;
 }
 
 function readStoredRemainingToday(userId: number): number | null {
@@ -30,7 +35,7 @@ function readStoredRemainingToday(userId: number): number | null {
     };
     if (
       parsed.userId === userId &&
-      parsed.date === getLocalDateKey() &&
+      parsed.date === getKstDateKey() &&
       typeof parsed.count === 'number'
     ) {
       return parsed.count;
@@ -45,7 +50,7 @@ function writeStoredRemainingToday(userId: number, count: number): void {
   try {
     window.sessionStorage.setItem(
       REMAINING_QUOTA_STORAGE_KEY,
-      JSON.stringify({ userId, date: getLocalDateKey(), count })
+      JSON.stringify({ userId, date: getKstDateKey(), count })
     );
   } catch {
     // ignore storage write error

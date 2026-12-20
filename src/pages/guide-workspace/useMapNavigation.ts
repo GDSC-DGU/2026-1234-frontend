@@ -29,7 +29,7 @@ import type { ChatMessage } from '../../widgets/chat-panel/ChatPanel';
 import { MOCK_SUGGESTIONS } from './constants';
 
 const DEFAULT_MAP_INFO: MapInfoResponse = {
-  imageUrl: '/static/map/campus.webp',
+  imageUrl: '/api/static/map/campus.png',
   width: 3000,
   height: 5333,
   defaultCenter: { x: 1100, y: 2600 },
@@ -468,13 +468,16 @@ export function useMapNavigation({
         ? { x: firstPt.x, y: firstPt.y }
         : mapInfo.defaultCenter,
     };
+    const isFloorPrecision = info.next?.location?.precision === 'FLOOR';
     const to: PlaceSummary = {
       id: summary.to.id,
       name: summary.to.name,
       category: 'BUILDING',
       buildingId: info.next?.location?.buildingId ?? lastSeg?.buildingId ?? null,
       buildingName: info.next?.location?.buildingName ?? null,
-      floor: info.next?.location?.floor ?? lastSeg?.floor ?? 0,
+      floor: isFloorPrecision
+        ? (info.next?.location?.floor ?? lastSeg?.floor ?? 0)
+        : (lastSeg?.floor ?? 0),
       position: lastPt ? { x: lastPt.x, y: lastPt.y } : mapInfo.defaultCenter,
     };
 
