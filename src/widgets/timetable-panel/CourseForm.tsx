@@ -10,6 +10,9 @@ interface CourseFormProps {
   formError: string | null;
   saving: boolean;
   buildings: BuildingSummary[];
+  siblingCount?: number;
+  syncSameCourse?: boolean;
+  onChangeSyncSameCourse?: (checked: boolean) => void;
   onChangeForm: React.Dispatch<React.SetStateAction<CourseFormState>>;
   onSubmit: (e: React.FormEvent) => void;
   onDelete?: () => void;
@@ -22,6 +25,9 @@ export const CourseForm: React.FC<CourseFormProps> = ({
   formError,
   saving,
   buildings,
+  siblingCount = 0,
+  syncSameCourse = false,
+  onChangeSyncSameCourse,
   onChangeForm,
   onSubmit,
   onDelete,
@@ -184,6 +190,26 @@ export const CourseForm: React.FC<CourseFormProps> = ({
           maxLength={100}
         />
       </label>
+
+      {isEditing && siblingCount > 0 && onChangeSyncSameCourse && (
+        <div className="timetable-sync-box">
+          <label className="timetable-confirm-checkbox">
+            <input
+              type="checkbox"
+              checked={syncSameCourse}
+              onChange={(e) => onChangeSyncSameCourse(e.target.checked)}
+              disabled={saving}
+            />
+            <span>
+              같은 과목 다른 시간대({siblingCount}개)에도 과목명·강의실 함께
+              반영
+            </span>
+          </label>
+          <p className="timetable-sync-hint">
+            요일과 시간은 현재 선택한 수업에만 적용됩니다.
+          </p>
+        </div>
+      )}
 
       <div className="timetable-form-actions">
         {isEditing && onDelete && (

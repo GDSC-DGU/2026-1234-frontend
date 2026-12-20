@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { Course } from '../../shared/types/timetable';
 import {
   buildCourseShadeMap,
+  buildSiblingUpdatePayload,
+  findSameNameCourses,
+  findSiblingCourses,
   formatCourseRoom,
   getDefaultSelectedDay,
   getLocationBadge,
@@ -195,5 +198,73 @@ describe('timetableUtils', () => {
     expect(laidOut[0]).toMatchObject({ colIndex: 0, colCount: 2 });
     expect(laidOut[1]).toMatchObject({ colIndex: 1, colCount: 2 });
     expect(laidOut[2]).toMatchObject({ colIndex: 0, colCount: 1 });
+  });
+
+  it('findSameNameCourses and findSiblingCourses match trimmed names and exclude null ids', () => {
+    const courses = [
+      makeCourse({ id: 1, name: '소프트웨어공학', day: 'MON' }),
+      makeCourse({ id: 2, name: ' 소프트웨어공학 ', day: 'WED' }),
+      makeCourse({ id: null, name: '소프트웨어공학', day: 'FRI' }),
+      makeCourse({ id: 3, name: '운영체제', day: 'TUE' }),
+    ];
+
+    expect(
+      findSameNameCourses(courses, '소프트웨어공학').map((c) => c.id)
+    ).toEqual([1, 2]);
+    expect(
+      findSiblingCourses(courses, 1, '소프트웨어공학').map((c) => c.id)
+    ).toEqual([2]);
+    expect(findSameNameCourses(courses, '   ')).toEqual([]);
+  });
+
+  it('buildSiblingUpdatePayload preserves day, time, weeks and only clears room when building/roomNumber changed', () => {
+    const sibling = makeCourse({
+      id: 2,
+      name: '소프트웨어공학',
+      day: 'WED',
+      startTime: '13:00',
+      endTime: '14:30',
+      buildingName: '신공학관',
+      roomNumber: '5145',
+      roomDescription: '실습실',
+      weeks: '1주차~15주차',
+      room: '5145(신공학관 401-5145)',
+    });
+
+    const renamedOnly = buildSiblingUpdatePayload(sibling, {
+      name: '소프트웨어공학개론',
+      buildingName: '신공학관',
+      roomNumber: '5145',
+      roomDescription: '강의실',
+    });
+    expect(renamedOnly).toEqual({
+      name: '소프트웨어공학개론',
+      day: 'WED',
+      startTime: '13:00',
+      endTime: '14:30',
+      buildingName: '신공학관',
+      roomNumber: '5145',
+      roomDescription: '강의실',
+      weeks: '1주차~15주차',
+      room: '5145(신공학관 401-5145)',
+    });
+
+    const movedRoom = buildSiblingUpdatePayload(sibling, {
+      name: '소프트웨어공학',
+      buildingName: '혜화관',
+      roomNumber: '301',
+      roomDescription: null,
+    });
+    expect(movedRoom).toEqual({
+      name: '소프트웨어공학',
+      day: 'WED',
+      startTime: '13:00',
+      endTime: '14:30',
+      buildingName: '혜화관',
+      roomNumber: '301',
+      roomDescription: null,
+      weeks: '1주차~15주차',
+      room: null,
+    });
   });
 });

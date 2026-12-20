@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { TimetableApiError } from '../../shared/api/timetableApi';
+import {
+  deleteTimetableCourse,
+  TimetableApiError,
+  updateTimetableCourse,
+} from '../../shared/api/timetableApi';
 import { useLiveBuildingsQuery } from '../../shared/api/useMapQueries';
 import {
   invalidateTimetableAndNextCourse,
@@ -27,8 +31,12 @@ import { TimetableDayList } from './TimetableDayList';
 import { TimetablePasteSection } from './TimetablePasteSection';
 import { TimetableWeekGrid } from './TimetableWeekGrid';
 import {
+  buildSiblingUpdatePayload,
   CourseFormState,
+  DAY_LABELS,
   EMPTY_COURSE_FORM,
+  findSameNameCourses,
+  findSiblingCourses,
   getDefaultSelectedDay,
   timeToMinutes,
 } from './timetableUtils';
@@ -79,7 +87,9 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
     ? 'loading'
     : 'loaded';
   const loading = isAuthenticated && timetableQuery.isPending;
+  const [batchBusy, setBatchBusy] = useState<boolean>(false);
   const saving =
+    batchBusy ||
     createCourseMutation.isPending ||
     updateCourseMutation.isPending ||
     deleteCourseMutation.isPending ||
@@ -103,32 +113,62 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
   const [isPasteOpen, setIsPasteOpen] = useState<boolean>(false);
   const [editingCourseId, setEditingCourseId] = useState<number | null>(null);
   const [editingOriginals, setEditingOriginals] = useState<{
+    name: string;
     weeks: string | null;
     room: string | null;
     buildingName: string;
     roomNumber: string;
   } | null>(null);
+  const [syncSameCourse, setSyncSameCourse] = useState<boolean>(true);
   const [form, setForm] = useState<CourseFormState>(EMPTY_COURSE_FORM);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // 전체 삭제 확인
+  // 전체 삭제 · 동일 과목 삭제 범위 선택 확인 모달
   const [confirmClearOpen, setConfirmClearOpen] = useState<boolean>(false);
+  const [deleteTargetCourse, setDeleteTargetCourse] = useState<Course | null>(
+    null
+  );
+
+  const editingSiblings = useMemo(() => {
+    if (editingCourseId === null || editingOriginals === null) return [];
+    return findSiblingCourses(courses, editingCourseId, editingOriginals.name);
+  }, [courses, editingCourseId, editingOriginals]);
+
+  const deleteTargetGroup = useMemo(() => {
+    if (!deleteTargetCourse) return [];
+    return findSameNameCourses(courses, deleteTargetCourse.name);
+  }, [courses, deleteTargetCourse]);
 
   useEffect(() => {
-    if (!confirmClearOpen) return;
+    if (!isAuthenticated) {
+      setIsFormOpen(false);
+      setIsPasteOpen(false);
+      setEditingCourseId(null);
+      setEditingOriginals(null);
+      setConfirmClearOpen(false);
+      setDeleteTargetCourse(null);
+      setActionError(null);
+      setFormError(null);
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!confirmClearOpen && !deleteTargetCourse) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !saving) {
         setConfirmClearOpen(false);
+        setDeleteTargetCourse(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmClearOpen, saving]);
+  }, [confirmClearOpen, deleteTargetCourse, saving]);
 
   const openCreateForm = () => {
     setIsPasteOpen(false);
     setEditingCourseId(null);
     setEditingOriginals(null);
+    setSyncSameCourse(false);
     setForm({ ...EMPTY_COURSE_FORM, day: selectedDay });
     setFormError(null);
     setIsFormOpen(true);
@@ -144,11 +184,13 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
     setIsPasteOpen(false);
     setEditingCourseId(course.id);
     setEditingOriginals({
+      name: course.name,
       weeks: course.weeks ?? null,
       room: course.room ?? null,
       buildingName: course.buildingName || '',
       roomNumber: course.roomNumber || '',
     });
+    setSyncSameCourse(true);
     setForm({
       name: course.name,
       day: course.day,
@@ -166,11 +208,13 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
     setIsFormOpen(false);
     setEditingCourseId(null);
     setEditingOriginals(null);
+    setSyncSameCourse(false);
     setFormError(null);
   };
 
   const handleSubmitForm = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     const trimmedName = form.name.trim();
     if (!trimmedName) {
       setFormError('과목명을 입력해 주세요.');
@@ -183,6 +227,7 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
 
     const nextBuilding = form.buildingName.trim();
     const nextRoomNumber = form.roomNumber.trim();
+    const nextRoomDesc = form.roomDescription.trim();
     const roomFieldsChanged =
       editingOriginals !== null &&
       (nextBuilding !== editingOriginals.buildingName.trim() ||
@@ -195,7 +240,7 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
       endTime: form.endTime,
       buildingName: nextBuilding || null,
       roomNumber: nextRoomNumber || null,
-      roomDescription: form.roomDescription.trim() || null,
+      roomDescription: nextRoomDesc || null,
       ...(editingOriginals !== null
         ? {
             weeks: editingOriginals.weeks,
@@ -207,10 +252,46 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
     setFormError(null);
     try {
       if (editingCourseId !== null) {
-        await updateCourseMutation.mutateAsync({
-          courseId: editingCourseId,
-          payload,
-        });
+        if (syncSameCourse && editingSiblings.length > 0) {
+          setBatchBusy(true);
+          try {
+            const shared = {
+              name: trimmedName,
+              buildingName: nextBuilding || null,
+              roomNumber: nextRoomNumber || null,
+              roomDescription: nextRoomDesc || null,
+            };
+            const tasks: Array<Promise<unknown>> = [
+              updateTimetableCourse(editingCourseId, payload),
+              ...editingSiblings
+                .filter((s): s is Course & { id: number } => s.id !== null)
+                .map((sibling) =>
+                  updateTimetableCourse(
+                    sibling.id,
+                    buildSiblingUpdatePayload(sibling, shared)
+                  )
+                ),
+            ];
+            const settled = await Promise.allSettled(tasks);
+            await invalidateTimetableAndNextCourse();
+            const failedCount = settled.filter(
+              (r) => r.status === 'rejected'
+            ).length;
+            if (failedCount > 0) {
+              setFormError(
+                `${tasks.length}개 중 ${failedCount}개 시간대 반영에 실패했어요. 시간표를 확인해 주세요.`
+              );
+              return;
+            }
+          } finally {
+            setBatchBusy(false);
+          }
+        } else {
+          await updateCourseMutation.mutateAsync({
+            courseId: editingCourseId,
+            payload,
+          });
+        }
       } else {
         await createCourseMutation.mutateAsync(payload);
       }
@@ -224,20 +305,59 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
     }
   };
 
-  const handleDeleteCourse = async (courseId: number) => {
+  const executeDeleteCourses = async (courseIds: number[]) => {
+    if (courseIds.length === 0 || saving) return;
     setActionError(null);
+    if (courseIds.length === 1) {
+      const targetId = courseIds[0];
+      try {
+        await deleteCourseMutation.mutateAsync(targetId);
+        if (editingCourseId === targetId) {
+          closeForm();
+        }
+        setDeleteTargetCourse(null);
+      } catch (err) {
+        setActionError(
+          err instanceof TimetableApiError
+            ? err.message
+            : '수업을 삭제하지 못했어요.'
+        );
+      }
+      return;
+    }
+
+    setBatchBusy(true);
     try {
-      await deleteCourseMutation.mutateAsync(courseId);
-      if (editingCourseId === courseId) {
+      const settled = await Promise.allSettled(
+        courseIds.map((id) => deleteTimetableCourse(id))
+      );
+      await invalidateTimetableAndNextCourse();
+      if (editingCourseId !== null && courseIds.includes(editingCourseId)) {
         closeForm();
       }
-    } catch (err) {
-      setActionError(
-        err instanceof TimetableApiError
-          ? err.message
-          : '수업을 삭제하지 못했어요.'
-      );
+      setDeleteTargetCourse(null);
+      const failedCount = settled.filter((r) => r.status === 'rejected').length;
+      if (failedCount > 0) {
+        setActionError(
+          `${courseIds.length}개 중 ${failedCount}개 수업 삭제에 실패했어요. 다시 시도해 주세요.`
+        );
+      }
+    } finally {
+      setBatchBusy(false);
     }
+  };
+
+  const handleRequestDeleteCourse = (courseId: number) => {
+    if (saving) return;
+    const target = courses.find((c) => c.id === courseId);
+    if (target) {
+      const sameGroup = findSameNameCourses(courses, target.name);
+      if (sameGroup.length >= 2) {
+        setDeleteTargetCourse(target);
+        return;
+      }
+    }
+    void executeDeleteCourses([courseId]);
   };
 
   const handleClearAll = async () => {
@@ -368,11 +488,14 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
                 formError={formError}
                 saving={saving}
                 buildings={timetableBuildings}
+                siblingCount={editingSiblings.length}
+                syncSameCourse={syncSameCourse}
+                onChangeSyncSameCourse={setSyncSameCourse}
                 onChangeForm={setForm}
                 onSubmit={handleSubmitForm}
                 onDelete={
                   editingCourseId !== null
-                    ? () => void handleDeleteCourse(editingCourseId)
+                    ? () => handleRequestDeleteCourse(editingCourseId)
                     : undefined
                 }
                 onClose={closeForm}
@@ -470,9 +593,75 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
                   saving={saving}
                   onSelectDay={setSelectedDay}
                   onEditCourse={openEditForm}
-                  onDeleteCourse={(courseId) => void handleDeleteCourse(courseId)}
+                  onDeleteCourse={(courseId) =>
+                    handleRequestDeleteCourse(courseId)
+                  }
                 />
               </>
+            )}
+
+            {deleteTargetCourse && deleteTargetCourse.id !== null && (
+              <div
+                className="confirm-modal-backdrop"
+                role="presentation"
+                onClick={() => {
+                  if (!saving) setDeleteTargetCourse(null);
+                }}
+              >
+                <div
+                  className="confirm-modal"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="delete-course-scope-title"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <h3 id="delete-course-scope-title">
+                    ‘{deleteTargetCourse.name}’ 수업을 삭제할까요?
+                  </h3>
+                  <p>
+                    같은 과목 수업이 {deleteTargetGroup.length}개 등록되어
+                    있어요. ({DAY_LABELS[deleteTargetCourse.day]}{' '}
+                    {deleteTargetCourse.startTime}~{deleteTargetCourse.endTime}{' '}
+                    선택됨)
+                  </p>
+                  <div className="confirm-modal-actions stacked">
+                    <button
+                      type="button"
+                      className="confirm-btn-cancel"
+                      disabled={saving}
+                      onClick={() => setDeleteTargetCourse(null)}
+                    >
+                      취소
+                    </button>
+                    <button
+                      type="button"
+                      className="confirm-btn-secondary"
+                      disabled={saving}
+                      onClick={() =>
+                        void executeDeleteCourses([deleteTargetCourse.id!])
+                      }
+                    >
+                      이 시간대만 삭제
+                    </button>
+                    <button
+                      type="button"
+                      className="confirm-btn-danger"
+                      disabled={saving}
+                      onClick={() =>
+                        void executeDeleteCourses(
+                          deleteTargetGroup
+                            .map((c) => c.id)
+                            .filter((id): id is number => id !== null)
+                        )
+                      }
+                    >
+                      {saving
+                        ? '삭제 중...'
+                        : `같은 과목 전체 삭제 (${deleteTargetGroup.length}개)`}
+                    </button>
+                  </div>
+                </div>
+              </div>
             )}
 
             {confirmClearOpen && (
