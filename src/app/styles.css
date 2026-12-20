@@ -447,11 +447,11 @@ button {
 
 .messages {
   flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   width: 100%;
-  padding: 44px 30px 176px;
-  display: flex;
-  flex-direction: column;
+  padding: 36px 30px 28px;
+  display: block;
 }
 
 .messages > * {
@@ -653,13 +653,24 @@ button {
 }
 
 .conversation-composer {
-  position: absolute;
-  left: 50%;
-  bottom: 14px;
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
   width: min(620px, calc(100% - 48px));
-  transform: translateX(-50%);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, #ffffff 28%);
-  padding-top: 10px;
+  margin: 0 auto;
+  background: white;
+  padding: 8px 0 12px;
+}
+
+.conversation-composer::before {
+  content: '';
+  position: absolute;
+  top: -18px;
+  left: -24px;
+  right: -24px;
+  height: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, #ffffff 100%);
+  pointer-events: none;
 }
 
 .composer-route-options {
@@ -1820,7 +1831,7 @@ button {
   }
 
   .messages {
-    padding: 16px 17px 172px;
+    padding: 16px 17px 20px;
   }
   .chat-latest-turn {
     scroll-margin-top: 14px;
@@ -1839,8 +1850,12 @@ button {
     height: 27px;
   }
   .conversation-composer {
-    bottom: 8px;
     width: calc(100% - 34px);
+    padding: 6px 0 8px;
+  }
+  .conversation-composer::before {
+    left: -17px;
+    right: -17px;
   }
   .conversation-composer p {
     display: none;
