@@ -23,6 +23,7 @@ import type { Point } from '../../shared/types/api';
 import type { MessageResponse, UserResponse } from '../../shared/types/portal';
 import type { NavSectionKey } from '../../shared/types/ui';
 import type { ChatMessage } from '../../widgets/chat-panel/ChatPanel';
+import { isMobileViewport } from './constants';
 import { runGuestCampusQuery } from './runGuestCampusQuery';
 import type {
   AppendAssistantMessageFn,
@@ -391,7 +392,7 @@ export function useWorkspaceChat({
               ? [assistantMsg.artifact]
               : [];
         responseArtifacts.forEach((item) => registerArtifact(item));
-        if (responseArtifacts[0]) {
+        if (responseArtifacts[0] && !isMobileViewport()) {
           mapNav.handleOpenArtifact(responseArtifacts[0]);
         }
 

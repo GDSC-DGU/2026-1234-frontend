@@ -19,7 +19,11 @@ import type {
   RouteMode,
 } from '../../shared/types/api';
 import type { ChatArtifactPayload } from '../../shared/types/ui';
-import { LIVE_SUGGESTIONS, MOCK_SUGGESTIONS } from './constants';
+import {
+  isMobileViewport,
+  LIVE_SUGGESTIONS,
+  MOCK_SUGGESTIONS,
+} from './constants';
 import type {
   AppendAssistantMessageFn,
   MapNavigationController,
@@ -62,10 +66,12 @@ function presentBuildingDetail(
   };
   ctx.registerArtifact(payload);
   ctx.mapNav.setSelectedBuilding(detail);
-  ctx.openBuildingArtifact({
-    title: `${detail.name} 정보`,
-    artifactId,
-  });
+  if (!isMobileViewport()) {
+    ctx.openBuildingArtifact({
+      title: `${detail.name} 정보`,
+      artifactId,
+    });
+  }
   ctx.appendAssistantMessage(formatBuildingReply(detail), {
     artifact: payload,
     suggestions: [`정문에서 ${suggestionTargetName} 가는 길 알려줘`],
@@ -107,7 +113,9 @@ export async function runGuestCampusQuery(
         title: '학사 공지 · 캠퍼스 안내 보기',
       };
       registerArtifact(noticePayload);
-      openNoticeArtifact({ artifactId });
+      if (!isMobileViewport()) {
+        openNoticeArtifact({ artifactId });
+      }
       appendAssistantMessage(reply.text, {
         artifact: noticePayload,
         suggestions: reply.suggestions,
@@ -154,7 +162,8 @@ export async function runGuestCampusQuery(
         nextMode,
         nextAvoidRoad,
         avoidStairs,
-        usedDefaultOrigin
+        usedDefaultOrigin,
+        !isMobileViewport()
       );
     } catch (err) {
       if (isStale()) return;

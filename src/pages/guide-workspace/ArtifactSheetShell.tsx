@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { isMobileViewport } from './constants';
 
-const MOBILE_MEDIA_QUERY = '(max-width: 760px)';
 const CLOSE_ANIMATION_MS = 220;
 const DISMISS_DISTANCE_PX = 96;
 const DISMISS_VELOCITY_PX_PER_MS = 0.45;
@@ -10,13 +10,6 @@ interface ArtifactSheetShellProps {
   artifactKey: string;
   onClose: () => void;
   children: (requestClose: () => void) => React.ReactNode;
-}
-
-function isMobileViewport(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false;
-  }
-  return window.matchMedia(MOBILE_MEDIA_QUERY).matches;
 }
 
 function isInteractiveElement(target: EventTarget | null): boolean {

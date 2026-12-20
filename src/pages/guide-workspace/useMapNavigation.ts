@@ -211,7 +211,8 @@ export function useMapNavigation({
     nextMode: RouteMode,
     nextAvoidRoad: boolean,
     nextAvoidStairs: boolean,
-    usedDefaultOrigin = false
+    usedDefaultOrigin = false,
+    autoOpenArtifact = true
   ) => {
     const reqId = ++requestIdRef.current;
     setIsRouteLoading(true);
@@ -242,15 +243,27 @@ export function useMapNavigation({
         avoidStairs: nextAvoidStairs,
       };
       registerArtifact(payload);
-      applyRouteState(
-        from,
-        to,
-        res,
-        nextMode,
-        nextAvoidRoad,
-        nextAvoidStairs,
-        artifactId
-      );
+      if (autoOpenArtifact) {
+        applyRouteState(
+          from,
+          to,
+          res,
+          nextMode,
+          nextAvoidRoad,
+          nextAvoidStairs,
+          artifactId
+        );
+      } else {
+        applyRouteSelection({
+          from,
+          to,
+          mode: nextMode,
+          avoidRoad: nextAvoidRoad,
+          avoidStairs: nextAvoidStairs,
+        });
+        setRouteResult(res);
+        setSelectedBuilding(null);
+      }
       appendAssistantMessage(
         formatRouteReply(
           from,
