@@ -1,10 +1,13 @@
 import React from 'react';
+import { isTimetableNextCourseCardUi } from '../../features/chat-assistant/navigationCards';
+import { formatFloorLabel } from '../../shared/api/apiClient';
 import {
   CafeteriaMenuCardUi,
   ChatCard,
   NoticeDetailCardUi,
   NoticeSearchCardUi,
 } from '../../shared/types/portal';
+import type { Course, Day, NextCourseResponse } from '../../shared/types/timetable';
 import { Icon } from '../../shared/ui/Icon';
 
 export interface PortalNoticeItem {
@@ -51,8 +54,51 @@ const NOTICE_BOARD_LABELS: Record<string, string> = {
   safety: '안전',
 };
 
+const DAY_KO_LABELS: Record<Day, string> = {
+  MON: '월',
+  TUE: '화',
+  WED: '수',
+  THU: '목',
+  FRI: '금',
+  SAT: '토',
+  SUN: '일',
+};
+
 function getNoticeBoardLabel(board: string): string {
   return NOTICE_BOARD_LABELS[board] ?? board;
+}
+
+function formatStartsInMinutes(minutes: number): string {
+  if (minutes <= 0) return '곧 시작';
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  if (hours > 0 && mins > 0) return `${hours}시간 ${mins}분 뒤 시작`;
+  if (hours > 0) return `${hours}시간 뒤 시작`;
+  return `${mins}분 뒤 시작`;
+}
+
+function formatCourseLocationText(course: Course): string {
+  const parts = [course.buildingName, course.roomNumber].filter(Boolean);
+  const base = parts.join(' ') || course.room || '강의실 미지정';
+  if (course.floor !== null && course.floor !== undefined) {
+    return `${base} (${formatFloorLabel(course.floor)})`;
+  }
+  return base;
+}
+
+function getNextCourseRouteErrorText(code: string): string {
+  switch (code) {
+    case 'SAME_PLACE':
+      return '출발지와 다음 수업 강의실이 같은 건물이에요.';
+    case 'NO_LOCATION':
+      return '강의실 건물 정보가 연결되지 않아 경로를 계산할 수 없어요.';
+    case 'FLOOR_ROUTE_UNAVAILABLE':
+      return '해당 층의 실내 경로 데이터가 아직 준비되지 않았어요.';
+    case 'NO_ROUTE':
+      return '해당 구간 경로를 찾지 못했어요. 다른 출발지를 알려주시면 다시 찾아드릴게요.';
+    default:
+      return '경로를 계산할 수 없어요.';
+  }
 }
 
 function toSafeExternalUrl(raw?: string | null): string | null {
@@ -239,6 +285,78 @@ function renderNoticeDetailCard(ui: NoticeDetailCardUi, idx: number) {
   );
 }
 
+function renderTimetableNextCourseCard(ui: NextCourseResponse, idx: number) {
+  const needsOrigin =
+    Boolean(ui.next) && !ui.origin && !ui.route && !ui.routeError;
+
+  return (
+    <section key={`timetable-next-${idx}`} className="portal-card">
+      <div className="portal-card-head">
+        <div>
+          <span className="portal-badge">다음 수업 안내</span>
+          <h3>{ui.next ? ui.next.name : '예정된 다음 수업이 없어요'}</h3>
+        </div>
+        {ui.next &&
+          typeof ui.startsInMinutes === 'number' &&
+          Number.isFinite(ui.startsInMinutes) && (
+            <span className="portal-pin-badge">
+              {formatStartsInMinutes(ui.startsInMinutes)}
+            </span>
+          )}
+      </div>
+
+      {ui.message && <p className="portal-card-note">{ui.message}</p>}
+
+      {(ui.current || ui.next) && (
+        <div className="portal-meal-list">
+          {ui.current && (
+            <div className="portal-meal-row">
+              <div className="portal-meal-meta">
+                <b>진행 중 수업</b>
+                <span>
+                  {DAY_KO_LABELS[ui.current.day]} {ui.current.startTime}~
+                  {ui.current.endTime}
+                </span>
+              </div>
+              <p className="portal-meal-menu">
+                {ui.current.name} · {formatCourseLocationText(ui.current)}
+              </p>
+            </div>
+          )}
+
+          {ui.next && (
+            <div className="portal-meal-row">
+              <div className="portal-meal-meta">
+                <b>다음 수업</b>
+                <span>
+                  {DAY_KO_LABELS[ui.next.day]} {ui.next.startTime}~
+                  {ui.next.endTime}
+                </span>
+              </div>
+              <p className="portal-meal-menu">
+                {ui.next.name} · {formatCourseLocationText(ui.next)}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {ui.routeError && (
+        <p className="portal-card-note">
+          {getNextCourseRouteErrorText(ui.routeError)}
+        </p>
+      )}
+
+      {needsOrigin && (
+        <p className="portal-card-note">
+          현재 위치를 채팅으로 알려주시면 다음 수업 강의실까지 경로를 안내해
+          드릴게요.
+        </p>
+      )}
+    </section>
+  );
+}
+
 export const PortalArtifactPanel: React.FC<PortalArtifactPanelProps> = ({
   items,
   cards,
@@ -286,6 +404,12 @@ export const PortalArtifactPanel: React.FC<PortalArtifactPanelProps> = ({
               isNoticeDetailCardUi(card.ui)
             ) {
               return renderNoticeDetailCard(card.ui, idx);
+            }
+            if (
+              card.toolName === 'timetable_get_next_course' &&
+              isTimetableNextCourseCardUi(card.ui)
+            ) {
+              return renderTimetableNextCourseCard(card.ui, idx);
             }
             return (
               <section key={`${card.toolName}-${idx}`} className="portal-card">
