@@ -449,7 +449,7 @@ button {
   flex: 1 1 auto;
   overflow-y: auto;
   width: 100%;
-  padding: 44px 30px 140px;
+  padding: 44px 30px 176px;
   display: flex;
   flex-direction: column;
 }
@@ -657,10 +657,6 @@ button {
   color: #aaa;
   font-size: 9px;
   text-align: center;
-}
-
-.mobile-chat-title {
-  display: none;
 }
 
 /* ============================================================================
@@ -1778,14 +1774,8 @@ button {
     }
   }
 
-  .mobile-chat-title {
-    display: block;
-    padding: 12px 18px 8px;
-    color: #888;
-    font-size: 11px;
-  }
   .messages {
-    padding: 12px 17px 90px;
+    padding: 16px 17px 172px;
   }
   .message.user {
     margin-bottom: 20px;

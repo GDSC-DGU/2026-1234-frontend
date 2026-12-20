@@ -51,7 +51,6 @@ export const GuideWorkspacePage: React.FC = () => {
 
   const activeSection = useWorkspaceUiStore((s) => s.activeSection);
   const artifact = useWorkspaceUiStore((s) => s.artifact);
-  const artifactTitle = useWorkspaceUiStore((s) => s.artifactTitle);
   const activeArtifactId = useWorkspaceUiStore((s) => s.activeArtifactId);
   const mobileMenuOpen = useWorkspaceUiStore((s) => s.mobileMenuOpen);
   const artifactHistory = useWorkspaceUiStore((s) => s.artifactHistory);
@@ -226,7 +225,6 @@ export const GuideWorkspacePage: React.FC = () => {
         messages={messages}
         activeArtifactId={activeArtifactId}
         isArtifactOpen={artifact !== null}
-        mobileChatTitle={artifactTitle}
         showRouteOptions={artifact === 'map'}
         isLoading={isChatLoading}
         isLoadingConversation={chat.isLoadingConversation}

@@ -29,7 +29,6 @@ interface ChatPanelProps {
   messages: ChatMessage[];
   activeArtifactId: string | null;
   isArtifactOpen: boolean;
-  mobileChatTitle: string;
   showRouteOptions: boolean;
   isLoading: boolean;
   isLoadingConversation?: boolean;
@@ -103,7 +102,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   messages,
   activeArtifactId,
   isArtifactOpen,
-  mobileChatTitle,
   showRouteOptions,
   isLoading,
   isLoadingConversation = false,
@@ -210,7 +208,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
   return (
     <main className="chat-main conversation">
-      <div className="mobile-chat-title">{mobileChatTitle}</div>
       {isLoadingConversation && (
         <div className="conversation-loading-bar" role="status">
           대화 내용을 불러오고 있어요...

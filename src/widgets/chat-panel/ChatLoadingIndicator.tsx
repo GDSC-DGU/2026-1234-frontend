@@ -44,7 +44,7 @@ export const ChatLoadingIndicator: React.FC<ChatLoadingIndicatorProps> = ({
       aria-live="polite"
     >
       <span
-        className="akobot-avatar-pulse mt-0.5 grid h-[27px] w-[27px] shrink-0 place-items-center rounded-[8px_8px_8px_2px] bg-ink font-display text-[12px] font-bold text-paper min-[761px]:h-[30px] min-[761px]:w-[30px] min-[761px]:text-[13px]"
+        className="akobot-avatar-pulse mt-0.5 grid h-[27px] w-[27px] shrink-0 place-items-center rounded-[8px_8px_8px_2px] bg-orange font-display text-[12px] font-bold text-paper min-[761px]:h-[30px] min-[761px]:w-[30px] min-[761px]:text-[13px]"
         aria-hidden="true"
       >
         A
