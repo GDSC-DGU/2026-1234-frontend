@@ -6,6 +6,7 @@ import { useWorkspaceUiStore } from '../shared/store/useWorkspaceUiStore';
 import { Icon } from '../shared/ui/Icon';
 import { ChatMessage, ChatPanel } from '../widgets/chat-panel/ChatPanel';
 import { NavSidebar } from '../widgets/nav-sidebar/NavSidebar';
+import { ArtifactSheetShell } from './guide-workspace/ArtifactSheetShell';
 import {
   LIVE_SUGGESTIONS,
   MOCK_SUGGESTIONS,
@@ -255,61 +256,67 @@ export const GuideWorkspacePage: React.FC = () => {
       />
 
       {artifact !== null && (
-        <Suspense fallback={<ArtifactLoadingFallback />}>
-          {artifact === 'map' && (
-            <MapArtifactPanel
-              mapInfo={mapNav.mapInfo}
-              buildings={mapNav.buildings}
-              landmarks={mapNav.landmarks}
-              routeResult={mapNav.routeResult}
-              selectedBuilding={mapNav.selectedBuilding}
-              hasServerError={mapNav.hasServerError}
-              displayedArtifactError={mapNav.displayedArtifactError}
-              onClose={closeArtifact}
-              onCloseBuildingDetail={mapNav.handleCloseBuildingDetail}
-              onSelectFrom={(place) =>
-                void mapNav.applyEndpointSelection(place, 'FROM')
-              }
-              onSelectTo={(place) =>
-                void mapNav.applyEndpointSelection(place, 'TO')
-              }
-              onSwapPlaces={() => void mapNav.handleSwapPlaces()}
-              onRetryConnection={() => void mapNav.loadMapAndBuildings()}
-              onFallbackToMock={mapNav.handleFallbackToMock}
-              onMapPixelClick={mapNav.handleMapPixelClick}
-              onSelectBuilding={mapNav.handleSelectBuildingOnMap}
-              onSetBuildingAsEndpoint={(id, name, target) =>
-                void mapNav.handleSetBuildingAsEndpoint(id, name, target)
-              }
-            />
-          )}
+        <ArtifactSheetShell artifactKey={artifact} onClose={closeArtifact}>
+          {(requestClose) => (
+            <Suspense fallback={<ArtifactLoadingFallback />}>
+              {artifact === 'map' && (
+                <MapArtifactPanel
+                  mapInfo={mapNav.mapInfo}
+                  buildings={mapNav.buildings}
+                  landmarks={mapNav.landmarks}
+                  routeResult={mapNav.routeResult}
+                  selectedBuilding={mapNav.selectedBuilding}
+                  hasServerError={mapNav.hasServerError}
+                  displayedArtifactError={mapNav.displayedArtifactError}
+                  onClose={requestClose}
+                  onCloseBuildingDetail={mapNav.handleCloseBuildingDetail}
+                  onSelectFrom={(place) =>
+                    void mapNav.applyEndpointSelection(place, 'FROM')
+                  }
+                  onSelectTo={(place) =>
+                    void mapNav.applyEndpointSelection(place, 'TO')
+                  }
+                  onSwapPlaces={() => void mapNav.handleSwapPlaces()}
+                  onRetryConnection={() => void mapNav.loadMapAndBuildings()}
+                  onFallbackToMock={mapNav.handleFallbackToMock}
+                  onMapPixelClick={mapNav.handleMapPixelClick}
+                  onSelectBuilding={mapNav.handleSelectBuildingOnMap}
+                  onSetBuildingAsEndpoint={(id, name, target) =>
+                    void mapNav.handleSetBuildingAsEndpoint(id, name, target)
+                  }
+                />
+              )}
 
-          {artifact === 'notice' && (
-            <PortalArtifactPanel
-              items={PORTAL_NOTICE_ITEMS}
-              cards={activeCards}
-              title={activeCardsTitle}
-              disabled={
-                isChatLoading ||
-                chat.isLoadingConversation ||
-                chat.isDeletingActiveConversation
-              }
-              onClose={closeArtifact}
-              onSelectPrompt={(prompt) => void chat.handleSendMessage(prompt)}
-            />
-          )}
+              {artifact === 'notice' && (
+                <PortalArtifactPanel
+                  items={PORTAL_NOTICE_ITEMS}
+                  cards={activeCards}
+                  title={activeCardsTitle}
+                  disabled={
+                    isChatLoading ||
+                    chat.isLoadingConversation ||
+                    chat.isDeletingActiveConversation
+                  }
+                  onClose={requestClose}
+                  onSelectPrompt={(prompt) =>
+                    void chat.handleSendMessage(prompt)
+                  }
+                />
+              )}
 
-          {artifact === 'timetable' && (
-            <TimetablePanel
-              isAuthenticated={auth.currentUser !== null}
-              authLoading={auth.authLoading}
-              buildings={mapNav.buildings}
-              onSignIn={() => void auth.handleSignIn()}
-              onClose={closeArtifact}
-              onOpenRouteOnMap={mapNav.handleOpenNextCourseRoute}
-            />
+              {artifact === 'timetable' && (
+                <TimetablePanel
+                  isAuthenticated={auth.currentUser !== null}
+                  authLoading={auth.authLoading}
+                  buildings={mapNav.buildings}
+                  onSignIn={() => void auth.handleSignIn()}
+                  onClose={requestClose}
+                  onOpenRouteOnMap={mapNav.handleOpenNextCourseRoute}
+                />
+              )}
+            </Suspense>
           )}
-        </Suspense>
+        </ArtifactSheetShell>
       )}
 
       {isLogoutConfirmOpen && (

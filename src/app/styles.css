@@ -1653,6 +1653,17 @@ button {
  * Responsive Rules (디자인 시안 기준)
  * ============================================================================ */
 
+/* Desktop: ArtifactSheetShell is transparent to flex layout */
+.artifact-sheet-host,
+.artifact-sheet-panel {
+  display: contents;
+}
+
+.artifact-sheet-backdrop,
+.artifact-sheet-handle {
+  display: none;
+}
+
 .mobile-header,
 .mobile-only,
 .mobile-drawer {
@@ -1800,28 +1811,94 @@ button {
     height: 48px;
   }
 
-  .artifact {
+  .artifact-sheet-host {
+    display: block;
+  }
+  .artifact-sheet-backdrop {
+    display: block;
+    position: fixed;
+    top: 58px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1290;
+    background: rgba(0, 0, 0, 0.24);
+    transition: opacity 0.22s ease;
+    animation: fade-in 0.22s ease;
+  }
+  .artifact-sheet-backdrop.is-closing {
+    opacity: 0;
+  }
+  .artifact-sheet-panel {
+    display: flex;
+    flex-direction: column;
     position: fixed;
     top: 58px;
     left: 0;
     right: 0;
     height: calc(100dvh - 58px);
     z-index: 1300;
+    border-radius: 16px 16px 0 0;
+    overflow: hidden;
+    background: white;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.1);
+    will-change: transform;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: mobile-sheet-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .artifact-sheet-panel[data-artifact='notice'] {
+    background: #fbfbfa;
+  }
+  .artifact-sheet-panel[data-artifact='timetable'] {
+    background: var(--sidebar);
+  }
+  .artifact-sheet-panel.is-dragging {
+    transition: none;
+    animation: none;
+  }
+  .artifact-sheet-panel.is-closing {
+    animation: none;
+    transition: transform 0.22s ease-in;
+    transform: translateY(100%);
+  }
+  @keyframes mobile-sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+  .artifact-sheet-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    padding: 8px 0 2px;
+    touch-action: none;
+    cursor: grab;
+  }
+  .artifact-sheet-handle-bar {
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: #d8d8d4;
+  }
+  .artifact {
+    position: static;
+    flex: 1 1 auto;
+    min-height: 0;
     width: 100%;
     min-width: 0;
     max-width: none;
+    height: auto;
     border-left: 0;
-    animation: mobile-artifact-in 0.3s ease-out;
-  }
-  @keyframes mobile-artifact-in {
-    from {
-      opacity: 0;
-      transform: translateY(15px);
-    }
+    animation: none;
   }
   .artifact-header {
-    min-height: 54px;
-    padding: 8px 16px;
+    min-height: 50px;
+    padding: 6px 16px 8px;
+    touch-action: pan-x;
   }
   .artifact-header h2 {
     font-size: 14px;
@@ -1834,6 +1911,13 @@ button {
   }
   .primary-button {
     height: 38px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .artifact-sheet-panel,
+    .artifact-sheet-backdrop {
+      animation: none;
+      transition: none;
+    }
   }
 }
 
