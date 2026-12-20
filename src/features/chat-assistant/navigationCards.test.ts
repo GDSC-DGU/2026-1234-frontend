@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { BuildingDetailResponse, RouteRequest, RouteResponse } from '../../shared/types/api';
 import type { ChatCard } from '../../shared/types/portal';
+import type { NextCourseResponse } from '../../shared/types/timetable';
 import {
   buildArtifactsFromCards,
   buildPlaceSummariesFromRoute,
   getCardsArtifactTitle,
   isNavigationBuildingCardUi,
   isNavigationRouteCardUi,
+  isTimetableNextCourseCardUi,
 } from './navigationCards';
 
 const SAMPLE_ROUTE: RouteResponse = {
@@ -82,6 +84,38 @@ const SAMPLE_BUILDING: BuildingDetailResponse = {
   facilities: [{ type: 'CAFE', name: '공학카페', floorDescription: '1층' }],
 };
 
+const SAMPLE_NEXT_COURSE_WITH_ROUTE: NextCourseResponse = {
+  now: '2026-12-21T10:20:00+09:00',
+  current: null,
+  next: {
+    id: 1,
+    name: '운영체제',
+    day: 'MON',
+    startTime: '10:30',
+    endTime: '12:00',
+    buildingName: '중앙도서관',
+    roomNumber: '201',
+    floor: 2,
+    location: {
+      buildingId: 20,
+      buildingName: '중앙도서관',
+      floor: 2,
+      placeId: 902,
+      placeName: '중앙도서관 2층',
+      precision: 'FLOOR',
+    },
+  },
+  startsInMinutes: 10,
+  origin: {
+    placeId: 901,
+    placeName: '신공학관 3층',
+    source: 'PREVIOUS_CLASS',
+  },
+  route: SAMPLE_ROUTE,
+  routeError: null,
+  message: '다음 수업은 운영체제이며 도보 약 5분 걸립니다.',
+};
+
 describe('navigationCards', () => {
   describe('type guards', () => {
     it('유효한 경로 카드 UI를 판별한다', () => {
@@ -94,6 +128,27 @@ describe('navigationCards', () => {
       expect(isNavigationBuildingCardUi(SAMPLE_BUILDING)).toBe(true);
       expect(isNavigationBuildingCardUi({ id: 1, name: '신공학관' })).toBe(false);
       expect(isNavigationBuildingCardUi([])).toBe(false);
+    });
+
+    it('유효한 다음 수업 카드 UI를 판별한다', () => {
+      expect(isTimetableNextCourseCardUi(SAMPLE_NEXT_COURSE_WITH_ROUTE)).toBe(
+        true
+      );
+      expect(
+        isTimetableNextCourseCardUi({
+          ...SAMPLE_NEXT_COURSE_WITH_ROUTE,
+          route: null,
+        })
+      ).toBe(true);
+      expect(
+        isTimetableNextCourseCardUi({
+          ...SAMPLE_NEXT_COURSE_WITH_ROUTE,
+          route: { invalid: true },
+        })
+      ).toBe(false);
+      expect(isTimetableNextCourseCardUi({ message: 'missing now' })).toBe(
+        false
+      );
     });
   });
 
@@ -156,6 +211,11 @@ describe('navigationCards', () => {
       expect(
         getCardsArtifactTitle([{ toolName: 'notice_get_detail', ui: {} }])
       ).toBe('학교 공지 상세 보기');
+      expect(
+        getCardsArtifactTitle([
+          { toolName: 'timetable_get_next_course', ui: {} },
+        ])
+      ).toBe('다음 수업 안내 보기');
       expect(getCardsArtifactTitle([{ toolName: 'unknown_tool', ui: {} }])).toBe(
         '답변 상세 카드 보기'
       );
@@ -227,6 +287,56 @@ describe('navigationCards', () => {
       expect(artifacts).toHaveLength(1);
       expect(artifacts[0].kind).toBe('CARDS');
       expect(artifacts[0].cards).toHaveLength(1);
+    });
+
+    it('route가 포함된 timetable_get_next_course 카드는 ROUTE 아티팩트로 변환한다', () => {
+      const cards: ChatCard[] = [
+        {
+          toolName: 'timetable_get_next_course',
+          ui: SAMPLE_NEXT_COURSE_WITH_ROUTE as unknown as Record<
+            string,
+            unknown
+          >,
+        },
+      ];
+
+      const artifacts = buildArtifactsFromCards(cards, 99);
+
+      expect(artifacts).toHaveLength(1);
+      expect(artifacts[0]).toMatchObject({
+        id: 'timetable-next-99-0',
+        kind: 'ROUTE',
+        title: '다음 수업 · 운영체제',
+        mode: 'FASTEST',
+        avoidRoad: false,
+        avoidStairs: false,
+      });
+      if (artifacts[0].kind === 'ROUTE') {
+        expect(artifacts[0].fromPlace?.id).toBe(901);
+        expect(artifacts[0].toPlace?.id).toBe(902);
+      }
+    });
+
+    it('route가 없는 timetable_get_next_course 카드는 다음 수업 안내 CARDS 아티팩트로 변환한다', () => {
+      const cards: ChatCard[] = [
+        {
+          toolName: 'timetable_get_next_course',
+          ui: {
+            ...SAMPLE_NEXT_COURSE_WITH_ROUTE,
+            origin: null,
+            route: null,
+          } as unknown as Record<string, unknown>,
+        },
+      ];
+
+      const artifacts = buildArtifactsFromCards(cards, 100);
+
+      expect(artifacts).toHaveLength(1);
+      expect(artifacts[0]).toMatchObject({
+        id: 'cards-100',
+        kind: 'CARDS',
+        title: '다음 수업 안내 보기',
+      });
     });
   });
 });

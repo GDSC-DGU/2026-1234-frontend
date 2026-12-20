@@ -119,10 +119,10 @@ export const TimetablePasteSection: React.FC<TimetablePasteSectionProps> = ({
       </div>
 
       <p className="timetable-paste-guide">
-        nDRIMS 로그인 → <b>수업/강의평가</b> → <b>개인강의 시간표조회</b> →{' '}
-        <b>‘강의시간표’ 표의 톱니바퀴(설정)</b>에서 엑셀 다운로드 후, 전체
-        선택(<b>Ctrl+A</b>)해 복사·붙여넣기해 주세요.{' '}
-        <span>(수강신청목록 표가 아닌 격자형 시간표 표)</span>
+        nDRIMS 로그인 → <b>수업/강의평가</b> → <b>개인강의 시간표조회</b>에서{' '}
+        <b>‘강의시간표’</b> 또는 <b>‘수강신청목록’</b> 표의 톱니바퀴(설정)로
+        엑셀 다운로드 후, 전체 선택(<b>Ctrl+A</b>)해 복사·붙여넣기해 주세요.{' '}
+        <span>(격자형 시간표와 목록형 수강신청목록 모두 지원)</span>
       </p>
 
       {errorText && (
@@ -183,8 +183,8 @@ export const TimetablePasteSection: React.FC<TimetablePasteSectionProps> = ({
 
           {parsedCourses.length === 0 ? (
             <p className="timetable-day-empty">
-              인식된 수업이 없어요. 시간 열과 요일 칸을 함께 드래그해 다시
-              복사해 보세요.
+              인식된 수업이 없어요. 강의시간표 또는 수강신청목록 표 전체를
+              복사했는지 확인해 주세요.
             </p>
           ) : (
             <>
