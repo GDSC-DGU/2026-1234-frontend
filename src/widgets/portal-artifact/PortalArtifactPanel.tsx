@@ -18,6 +18,7 @@ interface PortalArtifactPanelProps {
   items: PortalNoticeItem[];
   cards?: ChatCard[];
   title?: string;
+  disabled?: boolean;
   onClose: () => void;
   onSelectPrompt: (prompt: string) => void;
 }
@@ -242,6 +243,7 @@ export const PortalArtifactPanel: React.FC<PortalArtifactPanelProps> = ({
   items,
   cards,
   title,
+  disabled = false,
   onClose,
   onSelectPrompt,
 }) => {
@@ -303,6 +305,7 @@ export const PortalArtifactPanel: React.FC<PortalArtifactPanelProps> = ({
             <button
               key={item.title}
               type="button"
+              disabled={disabled}
               onClick={() => onSelectPrompt(item.followUpPrompt)}
             >
               <span>

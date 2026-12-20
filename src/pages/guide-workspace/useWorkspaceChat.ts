@@ -100,6 +100,7 @@ export function useWorkspaceChat({
   const activeConversationIdRef = useRef<number | null>(null);
   const currentUserIdRef = useRef<number | null>(currentUser?.id ?? null);
   const deletingIdsRef = useRef<Set<number>>(new Set());
+  const sendingSessionVerRef = useRef<number | null>(null);
 
   useEffect(() => {
     activeConversationIdRef.current = activeConversationId;
@@ -113,6 +114,7 @@ export function useWorkspaceChat({
     (opts?: { clearMessages?: boolean }) => {
       chatSessionVersionRef.current += 1;
       activeConversationIdRef.current = null;
+      sendingSessionVerRef.current = null;
       setActiveConversationId(null);
       if (opts?.clearMessages) {
         setIsLoading(false);
@@ -264,6 +266,8 @@ export function useWorkspaceChat({
         return;
       }
       const sessionVer = chatSessionVersionRef.current;
+      if (sendingSessionVerRef.current === sessionVer) return;
+      sendingSessionVerRef.current = sessionVer;
       setIsLoading(true);
       try {
         const res = await fetchNextCourse({ mode, avoidStairs });
@@ -289,6 +293,9 @@ export function useWorkspaceChat({
         if (sessionVer !== chatSessionVersionRef.current) return;
         // 실패 시 시간표 패널에서 재시도·안내
       } finally {
+        if (sendingSessionVerRef.current === sessionVer) {
+          sendingSessionVerRef.current = null;
+        }
         if (sessionVer === chatSessionVersionRef.current) {
           setIsLoading(false);
         }
@@ -313,6 +320,8 @@ export function useWorkspaceChat({
       }
 
       const sessionVer = chatSessionVersionRef.current;
+      if (sendingSessionVerRef.current === sessionVer) return;
+      sendingSessionVerRef.current = sessionVer;
       const optimisticId = createId('msg-user');
       setMessages((prev) => [
         ...prev,
@@ -369,6 +378,7 @@ export function useWorkspaceChat({
         void invalidateConversationsCache();
       } catch (err) {
         if (sessionVer !== chatSessionVersionRef.current) return;
+        setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
         if (err instanceof PortalApiError) {
           if (err.code === 'CONVERSATION_NOT_FOUND') {
             activeConversationIdRef.current = null;
@@ -383,6 +393,9 @@ export function useWorkspaceChat({
           );
         }
       } finally {
+        if (sendingSessionVerRef.current === sessionVer) {
+          sendingSessionVerRef.current = null;
+        }
         if (sessionVer === chatSessionVersionRef.current) {
           setIsLoading(false);
         }
@@ -395,7 +408,7 @@ export function useWorkspaceChat({
       { id: createId('msg-user'), role: 'user', text },
     ]);
 
-    const sessionVer = chatSessionVersionRef.current;
+    const sessionVer = ++chatSessionVersionRef.current;
     await runGuestCampusQuery({
       text,
       useMock,

@@ -12,6 +12,7 @@ interface TimetableDayListProps {
   courses: Course[];
   selectedDay: Day;
   forceShow: boolean;
+  saving?: boolean;
   onSelectDay: (day: Day) => void;
   onEditCourse: (course: Course) => void;
   onDeleteCourse: (courseId: number) => void;
@@ -21,6 +22,7 @@ export const TimetableDayList: React.FC<TimetableDayListProps> = ({
   courses,
   selectedDay,
   forceShow,
+  saving = false,
   onSelectDay,
   onEditCourse,
   onDeleteCourse,
@@ -101,6 +103,7 @@ export const TimetableDayList: React.FC<TimetableDayListProps> = ({
                     <button
                       type="button"
                       className="icon-button"
+                      disabled={saving}
                       onClick={() => onEditCourse(course)}
                       aria-label={`${course.name} 수정`}
                       title="수정"
@@ -110,6 +113,7 @@ export const TimetableDayList: React.FC<TimetableDayListProps> = ({
                     <button
                       type="button"
                       className="icon-button"
+                      disabled={saving}
                       onClick={() => onDeleteCourse(course.id!)}
                       aria-label={`${course.name} 삭제`}
                       title="삭제"

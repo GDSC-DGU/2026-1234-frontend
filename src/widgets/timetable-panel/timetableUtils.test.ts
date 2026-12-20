@@ -59,7 +59,7 @@ describe('timetableUtils', () => {
           },
         })
       )
-    ).toEqual({ label: '4층 안내', tone: 'floor' });
+    ).toEqual({ label: '4F 안내', tone: 'floor' });
     expect(
       getLocationBadge(
         makeCourse({
@@ -73,7 +73,21 @@ describe('timetableUtils', () => {
           },
         })
       )
-    ).toEqual({ label: 'B1층 안내', tone: 'floor' });
+    ).toEqual({ label: 'B1 안내', tone: 'floor' });
+    expect(
+      getLocationBadge(
+        makeCourse({
+          location: {
+            buildingId: 4,
+            buildingName: '팔정도',
+            floor: 0,
+            placeId: 104,
+            placeName: '팔정도',
+            precision: 'FLOOR',
+          },
+        })
+      )
+    ).toEqual({ label: '실외 안내', tone: 'floor' });
     expect(
       getLocationBadge(
         makeCourse({
@@ -133,7 +147,7 @@ describe('timetableUtils', () => {
     ).toEqual(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']);
   });
 
-  it('getTimetableHourRange defaults to 9..18 and clamps within 7..23', () => {
+  it('getTimetableHourRange defaults to 9..18 and expands for early/late courses within 0..24', () => {
     expect(getTimetableHourRange([])).toEqual({
       startHour: 9,
       endHour: 18,
@@ -146,6 +160,15 @@ describe('timetableUtils', () => {
     expect(expanded.endHour).toBe(21);
     expect(expanded.hours[0]).toBe(8);
     expect(expanded.hours[expanded.hours.length - 1]).toBe(20);
+
+    const extreme = getTimetableHourRange([
+      makeCourse({ startTime: '06:00', endTime: '07:30' }),
+      makeCourse({ id: 2, startTime: '22:30', endTime: '23:30' }),
+    ]);
+    expect(extreme.startHour).toBe(6);
+    expect(extreme.endHour).toBe(24);
+    expect(extreme.hours[0]).toBe(6);
+    expect(extreme.hours[extreme.hours.length - 1]).toBe(23);
   });
 
   it('buildCourseShadeMap assigns consistent 0..5 shade indices by trimmed course name', () => {

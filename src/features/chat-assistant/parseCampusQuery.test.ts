@@ -141,6 +141,17 @@ describe('parseCampusQuery', () => {
         query: '충무로역 1번 출구',
       });
     });
+
+    it('수식어 제거 후 빈 문자열이 되어도 건물로 오분류하지 않는다', () => {
+      expect(parseCampusQuery('알려줘', MOCK_BUILDINGS)).toEqual({
+        kind: 'SEARCH_PLACE',
+        query: '알려줘',
+      });
+      expect(parseCampusQuery('길?', MOCK_BUILDINGS)).toEqual({
+        kind: 'SEARCH_PLACE',
+        query: '길?',
+      });
+    });
   });
 
   describe('resolveBuildingByQuery', () => {

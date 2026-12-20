@@ -233,10 +233,11 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
     routeResult.segments.forEach((seg) => {
       const latlngs = seg.points.map(toLatLng);
       const isSelectedSeg = activeSegment?.index === seg.index;
-      // 현재 선택된 step이 실내 구간일 때 다른 층 segment는 흐리게 표시
+      // 현재 선택된 step이 실내 구간일 때 다른 건물·다른 층 segment는 흐리게 표시
       const dim =
         Boolean(activeSegment?.indoor) &&
-        activeSegment?.floor !== seg.floor &&
+        (activeSegment?.buildingId !== seg.buildingId ||
+          activeSegment?.floor !== seg.floor) &&
         !isSelectedSeg;
       const opacity = dim ? 0.28 : 1;
       const color = seg.isShortcut

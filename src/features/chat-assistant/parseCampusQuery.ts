@@ -132,12 +132,14 @@ export function parseCampusQuery(
   const cleaned = cleanPlaceFragment(text);
   const isBuildingKeyword =
     /(?:편의시설|운영\s*시간|전화|연락처|몇\s*층|정보|어디|위치)/.test(text);
-  const matchesBuildingName = buildings.some(
-    (b) =>
-      b.name === cleaned ||
-      b.name.includes(cleaned) ||
-      b.aliases.some((a) => a === cleaned || cleaned.includes(a))
-  );
+  const matchesBuildingName =
+    cleaned.length > 0 &&
+    buildings.some(
+      (b) =>
+        b.name === cleaned ||
+        b.name.includes(cleaned) ||
+        b.aliases.some((a) => a === cleaned || cleaned.includes(a))
+    );
 
   if (isBuildingKeyword || matchesBuildingName) {
     return { kind: 'BUILDING', query: cleaned || text };

@@ -285,6 +285,7 @@ export const GuideWorkspacePage: React.FC = () => {
               items={PORTAL_NOTICE_ITEMS}
               cards={activeCards}
               title={activeCardsTitle}
+              disabled={isLoading || chat.isLoadingConversation}
               onClose={closeArtifact}
               onSelectPrompt={(prompt) => void chat.handleSendMessage(prompt)}
             />

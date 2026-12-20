@@ -68,6 +68,9 @@ export const NextCourseBanner: React.FC<NextCourseBannerProps> = ({
   const [originQuery, setOriginQuery] = useState<string>('');
   const [originResults, setOriginResults] = useState<PlaceSummary[]>([]);
   const [searchingOrigin, setSearchingOrigin] = useState<boolean>(false);
+  const [originSearchError, setOriginSearchError] = useState<string | null>(
+    null
+  );
 
   const nextCourseQuery = useNextCourseQuery(
     {
@@ -85,30 +88,43 @@ export const NextCourseBanner: React.FC<NextCourseBannerProps> = ({
       : '다음 수업 정보를 불러오지 못했어요.'
     : null;
 
+  const isNoLocationError = nextInfo?.routeError === 'NO_LOCATION';
+
   const needsOrigin =
     Boolean(nextInfo?.next) &&
     !nextInfo?.origin &&
     !nextInfo?.route &&
     !nextInfo?.routeError;
 
-  const isOriginSearchVisible = originPickerOpen || needsOrigin;
+  const isOriginSearchVisible =
+    !isNoLocationError && (originPickerOpen || needsOrigin);
 
   useEffect(() => {
     const q = originQuery.trim();
     if (!isOriginSearchVisible || !q) {
       setOriginResults([]);
       setSearchingOrigin(false);
+      setOriginSearchError(null);
       return;
     }
     let cancelled = false;
+    setOriginSearchError(null);
     const timer = window.setTimeout(() => {
       setSearchingOrigin(true);
       void searchPlaces({ q, limit: 8 })
         .then((res) => {
-          if (!cancelled) setOriginResults(res.items);
+          if (!cancelled) {
+            setOriginResults(res.items);
+            setOriginSearchError(null);
+          }
         })
         .catch(() => {
-          if (!cancelled) setOriginResults([]);
+          if (!cancelled) {
+            setOriginResults([]);
+            setOriginSearchError(
+              '장소를 검색하지 못했어요. 잠시 후 다시 시도해 주세요.'
+            );
+          }
         })
         .finally(() => {
           if (!cancelled) setSearchingOrigin(false);
@@ -173,27 +189,29 @@ export const NextCourseBanner: React.FC<NextCourseBannerProps> = ({
                 </button>
               </div>
 
-              <div className="next-course-origin-row">
-                {nextInfo.origin ? (
-                  <span className="next-course-origin-label">
-                    출발: <strong>{nextInfo.origin.placeName}</strong> (
-                    {getOriginSourceLabel(nextInfo.origin.source)})
-                  </span>
-                ) : (
-                  <span className="next-course-origin-label">
-                    출발지를 고르면 경로를 바로 계산해 드려요.
-                  </span>
-                )}
-                {!needsOrigin && (
-                  <button
-                    type="button"
-                    className="timetable-text-btn"
-                    onClick={() => setOriginPickerOpen((prev) => !prev)}
-                  >
-                    {originPickerOpen ? '닫기' : '출발지 변경'}
-                  </button>
-                )}
-              </div>
+              {!isNoLocationError && (
+                <div className="next-course-origin-row">
+                  {nextInfo.origin ? (
+                    <span className="next-course-origin-label">
+                      출발: <strong>{nextInfo.origin.placeName}</strong> (
+                      {getOriginSourceLabel(nextInfo.origin.source)})
+                    </span>
+                  ) : (
+                    <span className="next-course-origin-label">
+                      출발지를 고르면 경로를 바로 계산해 드려요.
+                    </span>
+                  )}
+                  {!needsOrigin && (
+                    <button
+                      type="button"
+                      className="timetable-text-btn"
+                      onClick={() => setOriginPickerOpen((prev) => !prev)}
+                    >
+                      {originPickerOpen ? '닫기' : '출발지 변경'}
+                    </button>
+                  )}
+                </div>
+              )}
 
               {isOriginSearchVisible && (
                 <div className="next-course-origin-picker">
@@ -222,6 +240,11 @@ export const NextCourseBanner: React.FC<NextCourseBannerProps> = ({
                   </div>
                   {searchingOrigin && (
                     <span className="next-course-search-hint">검색 중...</span>
+                  )}
+                  {!searchingOrigin && originSearchError && (
+                    <span className="next-course-search-hint" role="alert">
+                      {originSearchError}
+                    </span>
                   )}
                   {originResults.length > 0 && (
                     <ul className="next-course-origin-results">

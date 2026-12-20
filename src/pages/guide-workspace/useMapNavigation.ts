@@ -192,11 +192,16 @@ export function useMapNavigation({
   };
 
   const handleRetryLiveServer = () => {
+    const wasMock = useMock;
     setUseMock(false);
+    setRouteServerError(false);
     clearNavigationView();
     setActiveArtifactId(null);
     setArtifactTitle('동국대 2D 캠퍼스 지도');
     setArtifactError(null);
+    if (!wasMock) {
+      void loadMapAndBuildings();
+    }
   };
 
   const runRouteAndAnnounce = async (
@@ -282,6 +287,7 @@ export function useMapNavigation({
 
   const handleOpenArtifact = (payload: ChatArtifactPayload) => {
     if (payload.kind === 'CARDS' && payload.cards) {
+      requestIdRef.current += 1;
       openNoticeArtifact({
         artifactId: payload.id,
         cards: payload.cards,
@@ -291,6 +297,7 @@ export function useMapNavigation({
     }
 
     if (payload.kind === 'NOTICE') {
+      requestIdRef.current += 1;
       openNoticeArtifact({ artifactId: payload.id });
       return;
     }
@@ -312,6 +319,7 @@ export function useMapNavigation({
         payload.id
       );
     } else if (payload.kind === 'BUILDING' && payload.buildingDetail) {
+      requestIdRef.current += 1;
       setSelectedBuilding(payload.buildingDetail);
       openBuildingArtifact({
         title: `${payload.buildingDetail.name} 정보`,
@@ -406,9 +414,7 @@ export function useMapNavigation({
       const detail = await fetchBuildingDetail(buildingId);
       if (reqId !== requestIdRef.current) return;
       setSelectedBuilding(detail);
-      if (!routeResult) {
-        setArtifactTitle(`${detail.name} 정보`);
-      }
+      setArtifactTitle(`${detail.name} 정보`);
       setArtifactError(null);
     } catch (err) {
       if (reqId !== requestIdRef.current) return;
@@ -451,6 +457,7 @@ export function useMapNavigation({
     options: { mode: RouteMode; avoidStairs: boolean }
   ): ChatArtifactPayload | null => {
     if (!info.route) return null;
+    requestIdRef.current += 1;
     const { summary, segments } = info.route;
     const firstSeg = segments[0];
     const lastSeg = segments[segments.length - 1];
