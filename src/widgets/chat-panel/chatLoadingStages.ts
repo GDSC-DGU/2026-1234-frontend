@@ -1,4 +1,9 @@
-export const LOADING_STAGE_DELAYS_MS = [2600, 6200] as const;
+export const LOADING_STAGE_DELAYS_MS = [2400, 5600] as const;
+
+export interface LoadingStageItem {
+  active: string;
+  done: string;
+}
 
 const TIMETABLE_PATTERN =
   /시간표|다음\s*수업|오늘\s*수업|내일\s*수업|강의실|수업|공강|교시/;
@@ -12,57 +17,114 @@ const NOTICE_PATTERN =
 export function resolveLoadingStages(
   prompt: string,
   isAuthenticated: boolean
-): string[] {
+): LoadingStageItem[] {
   const normalized = prompt.trim();
 
   if (!isAuthenticated) {
     if (ROUTE_PATTERN.test(normalized)) {
       return [
-        '캠퍼스 장소를 확인하고 있어요',
-        '이동 경로를 계산하고 있어요',
+        {
+          active: '캠퍼스 장소를 확인하고 있어요',
+          done: '캠퍼스 장소를 확인했어요',
+        },
+        {
+          active: '이동 경로를 계산하고 있어요',
+          done: '이동 경로를 계산했어요',
+        },
       ];
     }
     return [
-      '캠퍼스 정보를 찾고 있어요',
-      '안내 내용을 정리하고 있어요',
+      {
+        active: '캠퍼스 정보를 찾고 있어요',
+        done: '캠퍼스 정보를 찾았어요',
+      },
+      {
+        active: '안내 내용을 정리하고 있어요',
+        done: '안내 내용을 정리했어요',
+      },
     ];
   }
 
   if (TIMETABLE_PATTERN.test(normalized)) {
     return [
-      '내 시간표를 확인하고 있어요',
-      '수업과 이동 정보를 살펴보고 있어요',
-      '답변을 정리하고 있어요',
+      {
+        active: '내 시간표를 확인하고 있어요',
+        done: '내 시간표를 확인했어요',
+      },
+      {
+        active: '수업과 이동 정보를 살펴보고 있어요',
+        done: '수업과 이동 정보를 살펴봤어요',
+      },
+      {
+        active: '답변을 정리하고 있어요',
+        done: '답변을 정리했어요',
+      },
     ];
   }
 
   if (CAFETERIA_PATTERN.test(normalized)) {
     return [
-      '상록원 식단 정보를 확인하고 있어요',
-      '오늘 메뉴를 살펴보고 있어요',
-      '답변을 정리하고 있어요',
+      {
+        active: '상록원 식단 정보를 확인하고 있어요',
+        done: '상록원 식단 정보를 확인했어요',
+      },
+      {
+        active: '오늘 메뉴를 살펴보고 있어요',
+        done: '오늘 메뉴를 살펴봤어요',
+      },
+      {
+        active: '답변을 정리하고 있어요',
+        done: '답변을 정리했어요',
+      },
     ];
   }
 
   if (ROUTE_PATTERN.test(normalized)) {
     return [
-      '출발지와 캠퍼스 위치를 확인하고 있어요',
-      '최적 이동 경로를 찾고 있어요',
-      '안내 문장을 정리하고 있어요',
+      {
+        active: '출발지와 캠퍼스 위치를 확인하고 있어요',
+        done: '출발지와 캠퍼스 위치를 확인했어요',
+      },
+      {
+        active: '최적 이동 경로를 찾고 있어요',
+        done: '최적 이동 경로를 찾았어요',
+      },
+      {
+        active: '안내 문장을 정리하고 있어요',
+        done: '안내 문장을 정리했어요',
+      },
     ];
   }
 
   if (NOTICE_PATTERN.test(normalized)) {
     return [
-      '동국대 공지사항을 살펴보고 있어요',
-      '관련 내용을 확인하고 있어요',
-      '핵심 내용을 정리하고 있어요',
+      {
+        active: '동국대 공지사항을 살펴보고 있어요',
+        done: '동국대 공지사항을 살펴봤어요',
+      },
+      {
+        active: '관련 내용을 확인하고 있어요',
+        done: '관련 내용을 확인했어요',
+      },
+      {
+        active: '핵심 내용을 정리하고 있어요',
+        done: '핵심 내용을 정리했어요',
+      },
     ];
   }
 
   return [
-    '질문을 살펴보고 있어요',
-    '관련 캠퍼스 정보를 확인하고 있어요',
-    '답변을 정리하고 있어요',
+    {
+      active: '질문을 살펴보고 있어요',
+      done: '질문을 살펴봤어요',
+    },
+    {
+      active: '관련 캠퍼스 정보를 확인하고 있어요',
+      done: '관련 캠퍼스 정보를 확인했어요',
+    },
+    {
+      active: '답변을 정리하고 있어요',
+      done: '답변을 정리했어요',
+    },
   ];
 }
