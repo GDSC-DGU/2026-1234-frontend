@@ -124,13 +124,61 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   onSignIn,
 }) => {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const latestTurnRef = useRef<HTMLDivElement | null>(null);
+  const prevUserCountRef = useRef(0);
+  const prevLoadingConversationRef = useRef(isLoadingConversation);
+  const [anchorLatestTurn, setAnchorLatestTurn] = useState(false);
+
+  const userMessageCount = messages.reduce(
+    (count, m) => (m.role === 'user' ? count + 1 : count),
+    0
+  );
+
+  let lastUserIndex = -1;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    if (messages[i].role === 'user') {
+      lastUserIndex = i;
+      break;
+    }
+  }
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages.length, isLoading]);
+    if (messages.length === 0) {
+      prevUserCountRef.current = 0;
+      setAnchorLatestTurn(false);
+      return;
+    }
+
+    if (isLoadingConversation) {
+      prevLoadingConversationRef.current = true;
+      setAnchorLatestTurn(false);
+      return;
+    }
+
+    if (prevLoadingConversationRef.current) {
+      prevLoadingConversationRef.current = false;
+      prevUserCountRef.current = userMessageCount;
+      setAnchorLatestTurn(false);
+      messagesEndRef.current?.scrollIntoView({ block: 'end' });
+      return;
+    }
+
+    if (userMessageCount > prevUserCountRef.current) {
+      prevUserCountRef.current = userMessageCount;
+      setAnchorLatestTurn(true);
+      requestAnimationFrame(() => {
+        latestTurnRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      });
+    } else if (userMessageCount < prevUserCountRef.current) {
+      prevUserCountRef.current = userMessageCount;
+    }
+  }, [isLoadingConversation, messages.length, userMessageCount]);
 
   const latestUserPrompt =
-    [...messages].reverse().find((m) => m.role === 'user')?.text ?? '';
+    lastUserIndex >= 0 ? messages[lastUserIndex].text : '';
 
   const isInputBusy =
     isLoading || isLoadingConversation || isDeletingActiveConversation;
@@ -206,6 +254,123 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     );
   }
 
+  const renderMessage = (msg: ChatMessage, index: number) => {
+    const isLatestAssistant =
+      msg.role === 'assistant' && index === messages.length - 1;
+    const shouldGlowActions =
+      isLatestAssistant &&
+      anchorLatestTurn &&
+      !isLoading &&
+      !isLoadingConversation &&
+      !isArtifactOpen;
+
+    if (msg.role === 'user') {
+      return (
+        <div key={msg.id} className="message user">
+          {msg.text}
+        </div>
+      );
+    }
+
+    return (
+      <div
+        key={msg.id}
+        className={`assistant-message ${
+          msg.isError ? 'assistant-message-error' : ''
+        }`}
+      >
+        <span className="assistant-avatar" aria-hidden="true">
+          A
+        </span>
+        <div className="assistant-body">
+          <ChatMarkdown text={msg.text} isError={msg.isError} />
+
+          {msg.canFallbackToMock && !useMock && (
+            <div className="assistant-fallback-row">
+              <button
+                type="button"
+                className="fallback-mock-btn"
+                onClick={onFallbackToMock}
+              >
+                Mock 데이터로 대신 보기
+              </button>
+            </div>
+          )}
+
+          {(() => {
+            const actionArtifacts =
+              msg.artifacts && msg.artifacts.length > 0
+                ? msg.artifacts
+                : msg.artifact
+                  ? [msg.artifact]
+                  : [];
+            if (actionArtifacts.length === 0) return null;
+            const renderButton = (item: ChatArtifactPayload) => {
+              const isActive = isArtifactOpen && activeArtifactId === item.id;
+              const btnClass = isActive
+                ? 'inline-action active'
+                : shouldGlowActions
+                  ? 'inline-action fresh'
+                  : 'inline-action';
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={btnClass}
+                  onClick={() => onOpenArtifact(item)}
+                >
+                  <Icon
+                    name={
+                      item.kind === 'NOTICE' || item.kind === 'CARDS'
+                        ? 'notice'
+                        : 'map'
+                    }
+                    size={17}
+                  />
+                  <span>
+                    {item.kind === 'ROUTE'
+                      ? `지도에서 코스 보기 (${item.title})`
+                      : item.title}
+                  </span>
+                  <Icon name="arrow" size={16} />
+                </button>
+              );
+            };
+            if (actionArtifacts.length === 1) {
+              return renderButton(actionArtifacts[0]);
+            }
+            return (
+              <div className="inline-actions">
+                {actionArtifacts.map(renderButton)}
+              </div>
+            );
+          })()}
+
+          {msg.suggestions && msg.suggestions.length > 0 && (
+            <div className="assistant-suggestions">
+              {msg.suggestions.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className="assistant-suggestion-chip"
+                  onClick={() => onSendMessage(s)}
+                  disabled={isInputBusy}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const earlierMessages =
+    lastUserIndex > 0 ? messages.slice(0, lastUserIndex) : [];
+  const latestTurnMessages =
+    lastUserIndex >= 0 ? messages.slice(lastUserIndex) : messages;
+
   return (
     <main className="chat-main conversation">
       {isLoadingConversation && (
@@ -214,107 +379,30 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         </div>
       )}
       <div className="messages" role="log" aria-live="polite">
-        {messages.map((msg) =>
-          msg.role === 'user' ? (
-            <div key={msg.id} className="message user">
-              {msg.text}
-            </div>
-          ) : (
-            <div
-              key={msg.id}
-              className={`assistant-message ${
-                msg.isError ? 'assistant-message-error' : ''
-              }`}
-            >
-              <span className="assistant-avatar" aria-hidden="true">
-                A
-              </span>
-              <div className="assistant-body">
-                <ChatMarkdown text={msg.text} isError={msg.isError} />
+        {earlierMessages.map((msg, idx) => renderMessage(msg, idx))}
 
-                {msg.canFallbackToMock && !useMock && (
-                  <div className="assistant-fallback-row">
-                    <button
-                      type="button"
-                      className="fallback-mock-btn"
-                      onClick={onFallbackToMock}
-                    >
-                      Mock 데이터로 대신 보기
-                    </button>
-                  </div>
-                )}
+        <div
+          ref={latestTurnRef}
+          className={
+            anchorLatestTurn
+              ? 'chat-latest-turn chat-latest-turn-anchored'
+              : 'chat-latest-turn'
+          }
+        >
+          {latestTurnMessages.map((msg, offset) =>
+            renderMessage(
+              msg,
+              lastUserIndex >= 0 ? lastUserIndex + offset : offset
+            )
+          )}
 
-                {(() => {
-                  const actionArtifacts =
-                    msg.artifacts && msg.artifacts.length > 0
-                      ? msg.artifacts
-                      : msg.artifact
-                        ? [msg.artifact]
-                        : [];
-                  if (actionArtifacts.length === 0) return null;
-                  const renderButton = (item: ChatArtifactPayload) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={
-                        isArtifactOpen && activeArtifactId === item.id
-                          ? 'inline-action active'
-                          : 'inline-action'
-                      }
-                      onClick={() => onOpenArtifact(item)}
-                    >
-                      <Icon
-                        name={
-                          item.kind === 'NOTICE' || item.kind === 'CARDS'
-                            ? 'notice'
-                            : 'map'
-                        }
-                        size={17}
-                      />
-                      <span>
-                        {item.kind === 'ROUTE'
-                          ? `지도에서 코스 보기 (${item.title})`
-                          : item.title}
-                      </span>
-                      <Icon name="arrow" size={16} />
-                    </button>
-                  );
-                  if (actionArtifacts.length === 1) {
-                    return renderButton(actionArtifacts[0]);
-                  }
-                  return (
-                    <div className="inline-actions">
-                      {actionArtifacts.map(renderButton)}
-                    </div>
-                  );
-                })()}
-
-                {msg.suggestions && msg.suggestions.length > 0 && (
-                  <div className="assistant-suggestions">
-                    {msg.suggestions.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        className="assistant-suggestion-chip"
-                        onClick={() => onSendMessage(s)}
-                        disabled={isInputBusy}
-                      >
-                        {s}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )
-        )}
-
-        {isLoading && !isLoadingConversation && (
-          <ChatLoadingIndicator
-            latestUserPrompt={latestUserPrompt}
-            isAuthenticated={isAuthenticated}
-          />
-        )}
+          {isLoading && !isLoadingConversation && (
+            <ChatLoadingIndicator
+              latestUserPrompt={latestUserPrompt}
+              isAuthenticated={isAuthenticated}
+            />
+          )}
+        </div>
 
         <div ref={messagesEndRef} />
       </div>
