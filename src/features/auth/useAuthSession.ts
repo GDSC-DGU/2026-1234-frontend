@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  getCurrentFirebaseUser,
   signInWithGoogle,
   signOutFirebase,
   subscribeAuthState,
@@ -11,12 +12,17 @@ import type { UserResponse } from '../../shared/types/portal';
 
 const REMAINING_QUOTA_STORAGE_KEY = 'akobot_remaining_today_v1';
 
-function getLocalDateKey(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+function getKstDateKey(date: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const year = parts.find((p) => p.type === 'year')?.value ?? '1970';
+  const month = parts.find((p) => p.type === 'month')?.value ?? '01';
+  const day = parts.find((p) => p.type === 'day')?.value ?? '01';
+  return `${year}-${month}-${day}`;
 }
 
 function readStoredRemainingToday(userId: number): number | null {
@@ -30,7 +36,7 @@ function readStoredRemainingToday(userId: number): number | null {
     };
     if (
       parsed.userId === userId &&
-      parsed.date === getLocalDateKey() &&
+      parsed.date === getKstDateKey() &&
       typeof parsed.count === 'number'
     ) {
       return parsed.count;
@@ -45,7 +51,7 @@ function writeStoredRemainingToday(userId: number, count: number): void {
   try {
     window.sessionStorage.setItem(
       REMAINING_QUOTA_STORAGE_KEY,
-      JSON.stringify({ userId, date: getLocalDateKey(), count })
+      JSON.stringify({ userId, date: getKstDateKey(), count })
     );
   } catch {
     // ignore storage write error
@@ -85,16 +91,50 @@ export function useAuthSession({
   );
 
   const hadSignedInUserRef = useRef(false);
+  const authSeqRef = useRef(0);
+  const mountedRef = useRef(true);
   const callbacksRef = useRef({ onSignedIn, onSignedOut, onSessionReset });
   useEffect(() => {
     callbacksRef.current = { onSignedIn, onSignedOut, onSessionReset };
   }, [onSignedIn, onSignedOut, onSessionReset]);
 
+  const loadCurrentUser = useCallback(async (seq: number) => {
+    hadSignedInUserRef.current = true;
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      const me = await fetchMe();
+      if (!mountedRef.current || seq !== authSeqRef.current) return;
+      setCurrentUser(me);
+      setRemainingToday(readStoredRemainingToday(me.id));
+      callbacksRef.current.onSignedIn?.();
+    } catch (err) {
+      if (!mountedRef.current || seq !== authSeqRef.current) return;
+      if (err instanceof PortalApiError) {
+        setAuthError(err.message);
+        if (
+          err.code === 'EMAIL_NOT_ALLOWED' ||
+          err.code === 'UNAUTHORIZED'
+        ) {
+          void signOutFirebase();
+        }
+      } else {
+        setAuthError('사용자 정보를 불러오지 못했어요. 다시 로그인해 주세요.');
+      }
+      setCurrentUser(null);
+    } finally {
+      if (mountedRef.current && seq === authSeqRef.current) {
+        setAuthLoading(false);
+      }
+    }
+  }, []);
+
   useEffect(() => {
-    let active = true;
+    mountedRef.current = true;
     const unsubscribe = subscribeAuthState((fbUser) => {
+      const seq = ++authSeqRef.current;
       if (!fbUser) {
-        if (!active) return;
+        if (!mountedRef.current) return;
         setCurrentUser(null);
         setRemainingToday(null);
         clearStoredRemainingToday();
@@ -111,41 +151,14 @@ export function useAuthSession({
         return;
       }
 
-      hadSignedInUserRef.current = true;
-      setAuthLoading(true);
-      setAuthError(null);
-      void (async () => {
-        try {
-          const me = await fetchMe();
-          if (!active) return;
-          setCurrentUser(me);
-          setRemainingToday(readStoredRemainingToday(me.id));
-          callbacksRef.current.onSignedIn?.();
-        } catch (err) {
-          if (!active) return;
-          if (err instanceof PortalApiError) {
-            setAuthError(err.message);
-            if (
-              err.code === 'EMAIL_NOT_ALLOWED' ||
-              err.code === 'UNAUTHORIZED'
-            ) {
-              void signOutFirebase();
-            }
-          } else {
-            setAuthError('사용자 정보를 불러오지 못했어요. 다시 로그인해 주세요.');
-          }
-          setCurrentUser(null);
-        } finally {
-          if (active) setAuthLoading(false);
-        }
-      })();
+      void loadCurrentUser(seq);
     });
 
     return () => {
-      active = false;
+      mountedRef.current = false;
       unsubscribe();
     };
-  }, [clearArtifactHistory]);
+  }, [clearArtifactHistory, loadCurrentUser]);
 
   useEffect(() => {
     if (!isLogoutConfirmOpen) return;
@@ -162,10 +175,17 @@ export function useAuthSession({
   }, []);
 
   const handleSignIn = useCallback(async () => {
+    const prevUid = getCurrentFirebaseUser()?.uid ?? null;
     setAuthError(null);
     setAuthLoading(true);
     try {
-      await signInWithGoogle();
+      const signedInUser = await signInWithGoogle();
+      // 이전 fetchMe 일시 실패 등으로 Firebase 세션이 이미 동일 계정으로 유지된 경우
+      // onAuthStateChanged가 재발화하지 않으므로 직접 사용자 정보를 재조회한다.
+      if (signedInUser.uid === prevUid) {
+        const seq = ++authSeqRef.current;
+        await loadCurrentUser(seq);
+      }
     } catch (err: unknown) {
       setAuthLoading(false);
       const code =
@@ -182,9 +202,10 @@ export function useAuthSession({
         'Google 로그인에 실패했어요. 팝업 차단을 해제하고 다시 시도해 주세요.'
       );
     }
-  }, []);
+  }, [loadCurrentUser]);
 
   const handleSignOut = useCallback(async () => {
+    authSeqRef.current += 1;
     setIsLogoutConfirmOpen(false);
     setAuthError(null);
     setRemainingToday(null);

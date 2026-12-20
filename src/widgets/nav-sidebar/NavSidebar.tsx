@@ -14,6 +14,7 @@ interface NavSidebarProps {
   active: NavSectionKey;
   recentItems: SidebarHistoryItem[];
   conversations: ConversationSummary[];
+  conversationsStatus?: 'idle' | 'loading' | 'error' | 'loaded';
   activeConversationId: number | null;
   deletingConversationIds?: ReadonlySet<number>;
   user: UserResponse | null;
@@ -24,6 +25,7 @@ interface NavSidebarProps {
   onSelectRecent: (id: string) => void;
   onSelectConversation: (id: number) => void;
   onDeleteConversation: (id: number) => void;
+  onRetryConversations?: () => void;
   onSignIn: () => void;
   onSignOut: () => void;
   onRetryLiveServer: () => void;
@@ -46,6 +48,7 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
   active,
   recentItems,
   conversations,
+  conversationsStatus = 'loaded',
   activeConversationId,
   deletingConversationIds,
   user,
@@ -56,6 +59,7 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
   onSelectRecent,
   onSelectConversation,
   onDeleteConversation,
+  onRetryConversations,
   onSignIn,
   onSignOut,
   onRetryLiveServer,
@@ -144,7 +148,24 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
         <div className="history">
           <span className="eyebrow">최근 대화</span>
           {user ? (
-            conversations.length === 0 ? (
+            conversationsStatus === 'loading' ? (
+              <span className="history-empty">대화 목록을 불러오는 중...</span>
+            ) : conversationsStatus === 'error' ? (
+              <div role="alert">
+                <span className="history-empty">
+                  대화 목록을 불러오지 못했어요
+                </span>
+                {onRetryConversations && (
+                  <button
+                    type="button"
+                    className="timetable-text-btn"
+                    onClick={onRetryConversations}
+                  >
+                    다시 시도
+                  </button>
+                )}
+              </div>
+            ) : conversations.length === 0 ? (
               <span className="history-empty">아직 저장된 대화가 없어요</span>
             ) : (
               conversations.map((conv) => {

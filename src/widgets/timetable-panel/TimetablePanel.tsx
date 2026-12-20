@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { TimetableApiError } from '../../shared/api/timetableApi';
+import { useLiveBuildingsQuery } from '../../shared/api/useMapQueries';
 import {
   invalidateTimetableAndNextCourse,
   useClearTimetableMutation,
@@ -8,6 +9,7 @@ import {
   useTimetableQuery,
   useUpdateCourseMutation,
 } from '../../shared/api/useTimetableQueries';
+import { useRouteUiStore } from '../../shared/store/useRouteUiStore';
 import { BuildingSummary } from '../../shared/types/api';
 import {
   Course,
@@ -51,7 +53,12 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
   onClose,
   onOpenRouteOnMap,
 }) => {
+  const useMock = useRouteUiStore((s) => s.useMock);
   const timetableQuery = useTimetableQuery(isAuthenticated);
+  const liveBuildingsQuery = useLiveBuildingsQuery(isAuthenticated);
+  const timetableBuildings = useMock
+    ? (liveBuildingsQuery.data ?? [])
+    : (liveBuildingsQuery.data ?? buildings);
   const createCourseMutation = useCreateCourseMutation();
   const updateCourseMutation = useUpdateCourseMutation();
   const deleteCourseMutation = useDeleteCourseMutation();
@@ -349,7 +356,7 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
                 form={form}
                 formError={formError}
                 saving={saving}
-                buildings={buildings}
+                buildings={timetableBuildings}
                 onChangeForm={setForm}
                 onSubmit={handleSubmitForm}
                 onDelete={
@@ -361,52 +368,54 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
               />
             )}
 
-            <div className="timetable-toolbar">
-              <div className="timetable-toolbar-meta">
-                <strong>등록된 수업 {courses.length}개</strong>
-                {updatedAt && (
-                  <span>
-                    업데이트 {new Date(updatedAt).toLocaleDateString('ko-KR')}
-                  </span>
-                )}
-              </div>
-              <div className="timetable-toolbar-actions">
-                <div
-                  className="timetable-view-switch desktop-only-flex"
-                  role="group"
-                  aria-label="시간표 보기 방식"
-                >
-                  <button
-                    type="button"
-                    className={viewMode === 'grid' ? 'active' : ''}
-                    onClick={() => setViewMode('grid')}
-                  >
-                    주간표
-                  </button>
-                  <button
-                    type="button"
-                    className={viewMode === 'list' ? 'active' : ''}
-                    onClick={() => setViewMode('list')}
-                  >
-                    목록
-                  </button>
+            {loadStatus !== 'error' && (
+              <div className="timetable-toolbar">
+                <div className="timetable-toolbar-meta">
+                  <strong>등록된 수업 {courses.length}개</strong>
+                  {updatedAt && (
+                    <span>
+                      업데이트 {new Date(updatedAt).toLocaleDateString('ko-KR')}
+                    </span>
+                  )}
                 </div>
-                {courses.length > 0 && (
-                  <button
-                    type="button"
-                    className="timetable-text-btn"
-                    onClick={() => setConfirmClearOpen(true)}
-                    disabled={saving}
+                <div className="timetable-toolbar-actions">
+                  <div
+                    className="timetable-view-switch desktop-only-flex"
+                    role="group"
+                    aria-label="시간표 보기 방식"
                   >
-                    전체 비우기
-                  </button>
-                )}
+                    <button
+                      type="button"
+                      className={viewMode === 'grid' ? 'active' : ''}
+                      onClick={() => setViewMode('grid')}
+                    >
+                      주간표
+                    </button>
+                    <button
+                      type="button"
+                      className={viewMode === 'list' ? 'active' : ''}
+                      onClick={() => setViewMode('list')}
+                    >
+                      목록
+                    </button>
+                  </div>
+                  {courses.length > 0 && (
+                    <button
+                      type="button"
+                      className="timetable-text-btn"
+                      onClick={() => setConfirmClearOpen(true)}
+                      disabled={saving}
+                    >
+                      전체 비우기
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             {loading ? (
               <div className="timetable-loading">시간표를 불러오는 중...</div>
-            ) : courses.length === 0 ? (
+            ) : loadStatus === 'error' ? null : courses.length === 0 ? (
               <div className="timetable-empty-state compact">
                 <h3>아직 등록된 수업이 없어요</h3>
                 <p>
@@ -447,6 +456,7 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
                   courses={courses}
                   selectedDay={selectedDay}
                   forceShow={viewMode === 'list'}
+                  saving={saving}
                   onSelectDay={setSelectedDay}
                   onEditCourse={openEditForm}
                   onDeleteCourse={(courseId) => void handleDeleteCourse(courseId)}

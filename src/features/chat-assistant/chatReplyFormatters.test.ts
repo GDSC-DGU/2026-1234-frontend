@@ -95,7 +95,7 @@ describe('chatReplyFormatters', () => {
   it('buildPortalReply는 각 토픽별 안내 문구와 추천 질문을 반환한다', () => {
     expect(buildPortalReply('CAFETERIA').text).toContain('학생식당');
     expect(buildPortalReply('LIBRARY').text).toContain('도서 검색');
-    expect(buildPortalReply('NOTICE').text).toContain('학사 일정');
+    expect(buildPortalReply('NOTICE').text).toContain('학교 공지');
     expect(buildPortalReply('HELP').suggestions.length).toBeGreaterThan(0);
   });
 
@@ -158,7 +158,11 @@ describe('chatReplyFormatters', () => {
         { floor: 1, label: '1F', floorImageUrl: null },
         { floor: 3, label: '3F', floorImageUrl: null },
       ],
-      facilities: [{ type: 'CAFE', name: '공학카페', floorDescription: '1층' }],
+      facilities: [
+        { type: 'CAFE', name: '공학카페', floorDescription: '1층' },
+        { type: 'ATM', name: '신한은행 ATM', floorDescription: null },
+        { type: 'PRINTER', name: '무인복사기', floorDescription: '   ' },
+      ],
     };
 
     const fullText = formatBuildingReply(fullBuilding);
@@ -166,7 +170,9 @@ describe('chatReplyFormatters', () => {
     expect(fullText).toContain('07:00 ~ 22:00');
     expect(fullText).toContain('02-2260-0000');
     expect(fullText).toContain('1F · 3F');
-    expect(fullText).toContain('공학카페(1층)');
+    expect(fullText).toContain('공학카페(1층), 신한은행 ATM, 무인복사기');
+    expect(fullText).not.toContain('신한은행 ATM(');
+    expect(fullText).not.toContain('무인복사기(');
 
     const emptyBuilding: BuildingDetailResponse = {
       ...fullBuilding,

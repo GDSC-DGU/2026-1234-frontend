@@ -178,29 +178,30 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
             </strong>
             {hasServerError && !useMock && (
               <span>
-                서버 상태와 localhost:5173 접속을 확인하거나 Mock으로 미리 볼 수
-                있어요.
+                서버 연결 상태를 확인하거나 Mock 데이터로 미리 볼 수 있어요.
               </span>
             )}
           </div>
-          <div className="artifact-error-actions">
-            <button
-              type="button"
-              className="retry-btn"
-              onClick={onRetryConnection}
-            >
-              다시 연결
-            </button>
-            {!useMock && (
+          {hasServerError && (
+            <div className="artifact-error-actions">
               <button
                 type="button"
-                className="fallback-mock-btn"
-                onClick={onFallbackToMock}
+                className="retry-btn"
+                onClick={onRetryConnection}
               >
-                Mock 데이터로 보기
+                다시 연결
               </button>
-            )}
-          </div>
+              {!useMock && (
+                <button
+                  type="button"
+                  className="fallback-mock-btn"
+                  onClick={onFallbackToMock}
+                >
+                  Mock 데이터로 보기
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 

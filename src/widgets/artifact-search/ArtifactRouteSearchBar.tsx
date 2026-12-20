@@ -28,6 +28,7 @@ const PlaceSearchInput: React.FC<PlaceSearchInputProps> = ({
   const [results, setResults] = useState<PlaceSummary[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const reqSeqRef = useRef(0);
   const debounceTimerRef = useRef<number | null>(null);
   const blurTimerRef = useRef<number | null>(null);
@@ -56,10 +57,12 @@ const PlaceSearchInput: React.FC<PlaceSearchInputProps> = ({
     if (!trimmed) {
       reqSeqRef.current += 1;
       setResults([]);
+      setSearchError(null);
       setIsSearching(false);
       return;
     }
 
+    setSearchError(null);
     setIsSearching(true);
     debounceTimerRef.current = window.setTimeout(async () => {
       const seq = ++reqSeqRef.current;
@@ -67,9 +70,11 @@ const PlaceSearchInput: React.FC<PlaceSearchInputProps> = ({
         const res = await searchPlaces({ q: trimmed, limit: 8 });
         if (seq !== reqSeqRef.current) return;
         setResults(res.items);
+        setSearchError(null);
       } catch {
         if (seq !== reqSeqRef.current) return;
         setResults([]);
+        setSearchError('장소 검색에 실패했어요. 잠시 후 다시 시도해 주세요.');
       } finally {
         if (seq === reqSeqRef.current) {
           setIsSearching(false);
@@ -85,6 +90,13 @@ const PlaceSearchInput: React.FC<PlaceSearchInputProps> = ({
   };
 
   const handlePick = (item: PlaceSummary) => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    reqSeqRef.current += 1;
+    setIsSearching(false);
+    setSearchError(null);
     setQuery(item.name);
     setIsOpen(false);
     setResults([]);
@@ -118,7 +130,7 @@ const PlaceSearchInput: React.FC<PlaceSearchInputProps> = ({
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
             setIsOpen(false);
-          } else if (e.key === 'Enter' && results.length > 0) {
+          } else if (e.key === 'Enter' && !isSearching && results.length > 0) {
             e.preventDefault();
             handlePick(results[0]);
           }
@@ -130,6 +142,10 @@ const PlaceSearchInput: React.FC<PlaceSearchInputProps> = ({
         <ul className="route-search-dropdown" role="listbox" aria-label={`${label} 검색 결과`}>
           {isSearching ? (
             <li className="route-search-status">검색 중...</li>
+          ) : searchError ? (
+            <li className="route-search-status" role="alert">
+              {searchError}
+            </li>
           ) : results.length === 0 ? (
             <li className="route-search-status">일치하는 장소가 없습니다.</li>
           ) : (

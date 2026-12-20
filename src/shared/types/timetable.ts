@@ -10,6 +10,8 @@ export type TimetableErrorCode =
   | 'VALIDATION_ERROR'
   | 'TOO_MANY_COURSES'
   | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
+  | 'EMAIL_NOT_ALLOWED'
   | 'COURSE_NOT_FOUND'
   | 'PLACE_NOT_FOUND'
   | 'INTERNAL_ERROR';

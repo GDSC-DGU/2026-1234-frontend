@@ -38,7 +38,7 @@ export type ChatMessageRole = 'user' | 'assistant';
 
 export interface CafeteriaMeal {
   meal: string;
-  corner: string;
+  corner: string | null;
   menu: string;
 }
 
@@ -50,7 +50,7 @@ export interface CafeteriaEntry {
 
 export interface CafeteriaMenuCardUi {
   date: string;
-  today?: boolean;
+  today?: string;
   stale: boolean;
   note: string | null;
   url: string;

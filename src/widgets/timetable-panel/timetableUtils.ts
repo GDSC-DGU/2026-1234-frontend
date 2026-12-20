@@ -1,3 +1,4 @@
+import { formatFloorLabel } from '../../shared/api/apiClient';
 import { Course, Day } from '../../shared/types/timetable';
 
 export const DAY_ORDER: Day[] = [
@@ -63,7 +64,7 @@ export function getLocationBadge(course: Course): {
   }
   if (course.location.precision === 'FLOOR' && course.location.floor !== null) {
     return {
-      label: `${course.location.floor < 0 ? `B${Math.abs(course.location.floor)}` : course.location.floor}층 안내`,
+      label: `${formatFloorLabel(course.location.floor)} 안내`,
       tone: 'floor',
     };
   }
@@ -100,8 +101,8 @@ export function getTimetableHourRange(courses: Course[]): {
     if (s < minH) minH = s;
     if (e > maxH) maxH = e;
   }
-  const startHour = Math.max(7, minH);
-  const endHour = Math.min(23, Math.max(minH + 4, maxH));
+  const startHour = Math.max(0, Math.min(minH, 20));
+  const endHour = Math.min(24, Math.max(startHour + 4, maxH));
   const hours: number[] = [];
   for (let h = startHour; h < endHour; h += 1) hours.push(h);
   return { startHour, endHour, hours };
