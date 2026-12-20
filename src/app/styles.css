@@ -2741,6 +2741,48 @@ button {
   accent-color: var(--orange);
 }
 
+.timetable-sync-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f9fafb;
+  border: 1px solid #eceef2;
+}
+
+.timetable-sync-hint {
+  margin: 0;
+  padding-left: 22px;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.confirm-modal-actions.stacked {
+  flex-wrap: wrap;
+}
+
+.confirm-btn-secondary {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.confirm-btn-secondary:hover:not(:disabled) {
+  background: #f9fafb;
+}
+
+.confirm-btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Toolbar */
 .timetable-toolbar {
   display: flex;
