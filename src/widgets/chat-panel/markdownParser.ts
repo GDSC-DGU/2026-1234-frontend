@@ -1,9 +1,9 @@
 export type InlineToken =
   | { type: 'text'; text: string }
-  | { type: 'bold'; text: string }
-  | { type: 'italic'; text: string }
+  | { type: 'bold'; text: string; children?: InlineToken[] }
+  | { type: 'italic'; text: string; children?: InlineToken[] }
   | { type: 'code'; text: string }
-  | { type: 'link'; label: string; href: string };
+  | { type: 'link'; label: string; href: string; children?: InlineToken[] };
 
 export type MarkdownBlock =
   | { type: 'heading'; level: 1 | 2 | 3 | 4; lines: string[] }
@@ -29,8 +29,10 @@ export function toSafeHref(raw: string): string | null {
   }
 }
 
-const INLINE_PATTERN =
-  /`([^`\n]+)`|\[([^\]\n]+)\]\(((?:\([^)\s]*\)|[^()\s])+)\)|\*\*([^*\n]+?)\*\*|\*([^*\n]+?)\*|(https?:\/\/[^\s<>"']+)/g;
+const INLINE_PATTERN_SOURCE =
+  '`([^`\\n]+)`|\\[([^\\]\\n]+)\\]\\(((?:\\([^)\\s]*\\)|[^()\\s])+)\\)|\\*\\*([^*\\n]+?)\\*\\*|\\*([^*\\n]+?)\\*|(https?:\\/\\/[^\\s<>"\']+)';
+
+const MAX_INLINE_DEPTH = 2;
 
 function trimTrailingUrlPunctuation(rawUrl: string): {
   url: string;
@@ -49,14 +51,26 @@ function trimTrailingUrlPunctuation(rawUrl: string): {
   return { url, trailing };
 }
 
-export function parseInlineMarkdown(text: string): InlineToken[] {
+function parseNestedChildren(
+  innerText: string,
+  depth: number
+): InlineToken[] | undefined {
+  if (depth >= MAX_INLINE_DEPTH) return undefined;
+  const inner = parseInlineMarkdown(innerText, depth + 1);
+  if (inner.length === 1 && inner[0].type === 'text') {
+    return undefined;
+  }
+  return inner.length > 0 ? inner : undefined;
+}
+
+export function parseInlineMarkdown(text: string, depth = 0): InlineToken[] {
   const tokens: InlineToken[] = [];
   let lastIndex = 0;
 
-  INLINE_PATTERN.lastIndex = 0;
+  const pattern = new RegExp(INLINE_PATTERN_SOURCE, 'g');
   let match: RegExpExecArray | null;
 
-  while ((match = INLINE_PATTERN.exec(text)) !== null) {
+  while ((match = pattern.exec(text)) !== null) {
     if (match.index > lastIndex) {
       tokens.push({ type: 'text', text: text.slice(lastIndex, match.index) });
     }
@@ -69,14 +83,29 @@ export function parseInlineMarkdown(text: string): InlineToken[] {
     } else if (linkLabel !== undefined && linkHref !== undefined) {
       const safeHref = toSafeHref(linkHref);
       if (safeHref) {
-        tokens.push({ type: 'link', label: linkLabel, href: safeHref });
+        const children = parseNestedChildren(linkLabel, depth);
+        tokens.push(
+          children
+            ? { type: 'link', label: linkLabel, href: safeHref, children }
+            : { type: 'link', label: linkLabel, href: safeHref }
+        );
       } else {
         tokens.push({ type: 'text', text: linkLabel });
       }
     } else if (boldText !== undefined) {
-      tokens.push({ type: 'bold', text: boldText });
+      const children = parseNestedChildren(boldText, depth);
+      tokens.push(
+        children
+          ? { type: 'bold', text: boldText, children }
+          : { type: 'bold', text: boldText }
+      );
     } else if (italicText !== undefined) {
-      tokens.push({ type: 'italic', text: italicText });
+      const children = parseNestedChildren(italicText, depth);
+      tokens.push(
+        children
+          ? { type: 'italic', text: italicText, children }
+          : { type: 'italic', text: italicText }
+      );
     } else if (bareUrl !== undefined) {
       const { url, trailing } = trimTrailingUrlPunctuation(bareUrl);
       const safeHref = toSafeHref(url);
@@ -107,7 +136,7 @@ const HR_RE = /^(?:[-*_]\s*){3,}$/;
 const UL_RE = /^\s*[-*•]\s+(.*)$/;
 const OL_RE = /^\s*\d+\.\s+(.*)$/;
 const BLOCKQUOTE_RE = /^\s*>\s?(.*)$/;
-const CODE_FENCE_RE = /^\s*```(\w*)\s*$/;
+const CODE_FENCE_RE = /^\s*```([^\s`]*)\s*$/;
 const TABLE_SEP_RE = /^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$/;
 
 function splitTableRow(line: string): string[] {
