@@ -1,6 +1,15 @@
 import type { PromptSuggestionItem } from '../../widgets/chat-panel/ChatPanel';
 import type { PortalNoticeItem } from '../../widgets/portal-artifact/PortalArtifactPanel';
 
+export const MOBILE_VIEWPORT_QUERY = '(max-width: 760px)';
+
+export function isMobileViewport(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia(MOBILE_VIEWPORT_QUERY).matches;
+}
+
 export const LIVE_SUGGESTIONS: PromptSuggestionItem[] = [
   { label: '다음 수업 가는 길 알려줘', icon: 'calendar' },
   { label: '혜화관에서 신공학관 3층까지 길 알려줘', icon: 'map' },

@@ -26,3 +26,91 @@
   --radius-sm: 6px;
   --radius-lg: 10px;
 }
+
+@keyframes akobot-route-trace {
+  0% {
+    stroke-dashoffset: 38;
+    opacity: 0.35;
+  }
+  55% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  85% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -38;
+    opacity: 0.25;
+  }
+}
+
+@keyframes akobot-route-pin {
+  0%,
+  45%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.88);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes akobot-avatar-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 108, 38, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(239, 108, 38, 0.08);
+  }
+}
+
+@keyframes akobot-stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@layer utilities {
+  .akobot-route-trace {
+    stroke-dasharray: 38;
+    stroke-dashoffset: 38;
+    animation: akobot-route-trace 1.85s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  .akobot-route-pin {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: akobot-route-pin 1.85s ease-in-out infinite;
+  }
+
+  .akobot-avatar-pulse {
+    animation: akobot-avatar-pulse 1.8s ease-in-out infinite;
+  }
+
+  .akobot-stage-in {
+    animation: akobot-stage-in 0.24s ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .akobot-route-trace {
+      stroke-dashoffset: 0;
+      animation: none;
+    }
+
+    .akobot-route-pin,
+    .akobot-avatar-pulse,
+    .akobot-stage-in {
+      animation: none;
+    }
+  }
+}
