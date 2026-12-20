@@ -23,7 +23,7 @@ export const PORTAL_NOTICE_ITEMS: PortalNoticeItem[] = [
   },
   {
     category: '학식',
-    title: '오늘의 학생식당(상록원·남산학사) 메뉴 조회',
+    title: '오늘의 상록원 학생식당(1~3층) 메뉴 조회',
     meta: '로그인 시 실시간 식단 확인 · 상록원 점심 메뉴 물어보기',
     followUpPrompt: '오늘 학생식당 점심 메뉴 알려줘',
   },

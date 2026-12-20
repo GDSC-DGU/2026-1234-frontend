@@ -34,6 +34,15 @@ const PlaceSearchInput: React.FC<PlaceSearchInputProps> = ({
   const blurTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    reqSeqRef.current += 1;
+    setIsSearching(false);
+    setSearchError(null);
+    setResults([]);
+    setIsOpen(false);
     setQuery(selectedPlace?.name ?? '');
   }, [selectedPlace]);
 
@@ -130,7 +139,12 @@ const PlaceSearchInput: React.FC<PlaceSearchInputProps> = ({
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
             setIsOpen(false);
-          } else if (e.key === 'Enter' && !isSearching && results.length > 0) {
+          } else if (
+            e.key === 'Enter' &&
+            isOpen &&
+            !isSearching &&
+            results.length > 0
+          ) {
             e.preventDefault();
             handlePick(results[0]);
           }

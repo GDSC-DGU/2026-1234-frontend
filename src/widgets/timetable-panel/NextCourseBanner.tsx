@@ -68,6 +68,7 @@ export const NextCourseBanner: React.FC<NextCourseBannerProps> = ({
   const [originQuery, setOriginQuery] = useState<string>('');
   const [originResults, setOriginResults] = useState<PlaceSummary[]>([]);
   const [searchingOrigin, setSearchingOrigin] = useState<boolean>(false);
+  const [hasSearchedOrigin, setHasSearchedOrigin] = useState<boolean>(false);
   const [originSearchError, setOriginSearchError] = useState<string | null>(
     null
   );
@@ -104,10 +105,12 @@ export const NextCourseBanner: React.FC<NextCourseBannerProps> = ({
     if (!isOriginSearchVisible || !q) {
       setOriginResults([]);
       setSearchingOrigin(false);
+      setHasSearchedOrigin(false);
       setOriginSearchError(null);
       return;
     }
     let cancelled = false;
+    setHasSearchedOrigin(false);
     setOriginSearchError(null);
     const timer = window.setTimeout(() => {
       setSearchingOrigin(true);
@@ -115,12 +118,14 @@ export const NextCourseBanner: React.FC<NextCourseBannerProps> = ({
         .then((res) => {
           if (!cancelled) {
             setOriginResults(res.items);
+            setHasSearchedOrigin(true);
             setOriginSearchError(null);
           }
         })
         .catch(() => {
           if (!cancelled) {
             setOriginResults([]);
+            setHasSearchedOrigin(false);
             setOriginSearchError(
               '장소를 검색하지 못했어요. 잠시 후 다시 시도해 주세요.'
             );
@@ -263,6 +268,14 @@ export const NextCourseBanner: React.FC<NextCourseBannerProps> = ({
                       {originSearchError}
                     </span>
                   )}
+                  {!searchingOrigin &&
+                    !originSearchError &&
+                    hasSearchedOrigin &&
+                    originResults.length === 0 && (
+                      <span className="next-course-search-hint">
+                        일치하는 장소가 없어요.
+                      </span>
+                    )}
                   {originResults.length > 0 && (
                     <ul className="next-course-origin-results">
                       {originResults.map((place) => (
