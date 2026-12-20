@@ -60,6 +60,35 @@ describe('parseInlineMarkdown', () => {
     const tokens = parseInlineMarkdown('[클릭](javascript:alert(1))');
     expect(tokens).toEqual([{ type: 'text', text: '클릭' }]);
   });
+
+  it('볼드·이탤릭과 중첩된 마크다운 링크를 파싱한다', () => {
+    expect(
+      parseInlineMarkdown('**[장학 공지](https://www.dongguk.edu/notice)**')
+    ).toEqual([
+      {
+        type: 'bold',
+        text: '[장학 공지](https://www.dongguk.edu/notice)',
+        children: [
+          {
+            type: 'link',
+            label: '장학 공지',
+            href: 'https://www.dongguk.edu/notice',
+          },
+        ],
+      },
+    ]);
+
+    expect(
+      parseInlineMarkdown('[**학사 안내**](https://www.dongguk.edu/academic)')
+    ).toEqual([
+      {
+        type: 'link',
+        label: '**학사 안내**',
+        href: 'https://www.dongguk.edu/academic',
+        children: [{ type: 'bold', text: '학사 안내' }],
+      },
+    ]);
+  });
 });
 
 describe('parseMarkdownBlocks', () => {
@@ -121,6 +150,22 @@ describe('parseMarkdownBlocks', () => {
       { type: 'blockquote', lines: ['운영시간은 변동될 수 있습니다.'] },
       { type: 'hr' },
       { type: 'code', lang: 'text', content: '정문 -> 신공학관' },
+    ]);
+  });
+
+  it('하이픈·기호가 포함된 코드펜스 언어 태그를 파싱한다', () => {
+    const md = [
+      '```plain-text',
+      'hello',
+      '```',
+      '```c++',
+      'int x = 1;',
+      '```',
+    ].join('\n');
+
+    expect(parseMarkdownBlocks(md)).toEqual([
+      { type: 'code', lang: 'plain-text', content: 'hello' },
+      { type: 'code', lang: 'c++', content: 'int x = 1;' },
     ]);
   });
 

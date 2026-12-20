@@ -206,12 +206,16 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
         )
       : L.latLngBounds([0, 0], [mapInfo.height, mapInfo.width]);
 
-    L.imageOverlay(floorImageUrl, bounds, {
+    const overlay = L.imageOverlay(floorImageUrl, bounds, {
       pane: 'floorPane',
       interactive: false,
       opacity: 0.88,
       alt: `실내 층 단면도 (${floorLabel})`,
-    }).addTo(group);
+    });
+    overlay.on('error', () => {
+      group.removeLayer(overlay);
+    });
+    overlay.addTo(group);
   }, [
     floorImageUrl,
     floorBoundsX,

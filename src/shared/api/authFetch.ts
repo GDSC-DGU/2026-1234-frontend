@@ -32,7 +32,16 @@ export function createAuthorizedJsonClient<
     path: string,
     options?: RequestInit
   ): Promise<T> {
-    const token = await getFirebaseIdToken();
+    let token: string | null;
+    try {
+      token = await getFirebaseIdToken();
+    } catch (err) {
+      throw createError(
+        401,
+        unauthorizedCode,
+        err instanceof Error ? err.message : 'Failed to get Firebase ID token'
+      );
+    }
     if (!token) {
       throw createError(401, unauthorizedCode, 'Missing Firebase ID token');
     }
@@ -74,6 +83,14 @@ export function createAuthorizedJsonClient<
       return undefined as T;
     }
 
-    return (await response.json()) as T;
+    try {
+      return (await response.json()) as T;
+    } catch (err) {
+      throw createError(
+        500,
+        internalErrorCode,
+        err instanceof Error ? err.message : 'Invalid JSON response'
+      );
+    }
   };
 }

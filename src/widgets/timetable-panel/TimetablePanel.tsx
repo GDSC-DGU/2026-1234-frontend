@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { TimetableApiError } from '../../shared/api/timetableApi';
 import { useLiveBuildingsQuery } from '../../shared/api/useMapQueries';
 import {
@@ -113,6 +113,17 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
 
   // 전체 삭제 확인
   const [confirmClearOpen, setConfirmClearOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!confirmClearOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving) {
+        setConfirmClearOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmClearOpen, saving]);
 
   const openCreateForm = () => {
     setIsPasteOpen(false);

@@ -19,7 +19,7 @@ export function buildPortalReply(topic: PortalTopic): {
     case 'CAFETERIA':
       return {
         text:
-          '로그인하면 AI 채팅으로 오늘의 학생식당(상록원·남산학사 등) 메뉴를 바로 조회할 수 있어요.\n' +
+          '로그인하면 AI 채팅으로 오늘의 상록원 학생식당(1~3층) 메뉴를 바로 조회할 수 있어요.\n' +
           '지금은 상록원 위치나 가는 길을 지도 아티팩트에서 바로 안내해 드릴 수 있습니다.',
         suggestions: ['후문에서 상록원 가는 길 알려줘', '상록원 정보 알려줘'],
       };

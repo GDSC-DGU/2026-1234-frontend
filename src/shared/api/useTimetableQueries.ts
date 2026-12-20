@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { RouteMode } from '../types/api';
 import type { CourseInput, TimetableResponse } from '../types/timetable';
+import { getCurrentFirebaseUser } from './firebaseAuth';
 import {
   clearMyTimetable,
   createTimetableCourse,
@@ -77,8 +78,13 @@ export function useDeleteCourseMutation() {
 
 export function useClearTimetableMutation() {
   return useMutation({
-    mutationFn: () => clearMyTimetable(),
-    onSuccess: () => {
+    mutationFn: async () => {
+      const ownerUid = getCurrentFirebaseUser()?.uid ?? null;
+      await clearMyTimetable();
+      return ownerUid;
+    },
+    onSuccess: (ownerUid) => {
+      if (!ownerUid || getCurrentFirebaseUser()?.uid !== ownerUid) return;
       queryClient.setQueryData<TimetableResponse>(queryKeys.timetable(), {
         courses: [],
         updatedAt: null,

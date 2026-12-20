@@ -18,13 +18,17 @@ function renderInlineTokens(tokens: InlineToken[], keyPrefix: string) {
       case 'bold':
         return (
           <strong key={key} className="font-semibold">
-            {token.text}
+            {token.children
+              ? renderInlineTokens(token.children, key)
+              : token.text}
           </strong>
         );
       case 'italic':
         return (
           <em key={key} className="italic">
-            {token.text}
+            {token.children
+              ? renderInlineTokens(token.children, key)
+              : token.text}
           </em>
         );
       case 'code':
@@ -45,7 +49,9 @@ function renderInlineTokens(tokens: InlineToken[], keyPrefix: string) {
             rel="noopener noreferrer"
             className="text-orange underline decoration-orange/40 underline-offset-2 transition-colors hover:decoration-orange break-all"
           >
-            {token.label}
+            {token.children
+              ? renderInlineTokens(token.children, key)
+              : token.label}
           </a>
         );
       default:

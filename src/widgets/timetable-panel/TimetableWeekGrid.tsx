@@ -7,6 +7,7 @@ import {
   getTimetableHourRange,
   getVisibleDays,
   HOUR_HEIGHT_PX,
+  layoutDayCourses,
   timeToMinutes,
 } from './timetableUtils';
 
@@ -67,7 +68,7 @@ export const TimetableWeekGrid: React.FC<TimetableWeekGridProps> = ({
         </div>
 
         {visibleDays.map((day) => {
-          const items = courses.filter((c) => c.day === day);
+          const items = layoutDayCourses(courses.filter((c) => c.day === day));
           return (
             <div key={day} className="timetable-day-col">
               {hours.map((h) => (
@@ -77,7 +78,7 @@ export const TimetableWeekGrid: React.FC<TimetableWeekGridProps> = ({
                   style={{ height: `${HOUR_HEIGHT_PX}px` }}
                 />
               ))}
-              {items.map((course, idx) => {
+              {items.map(({ course, colIndex, colCount }, idx) => {
                 const startMin = timeToMinutes(course.startTime);
                 const endMin = timeToMinutes(course.endTime);
                 const top =
@@ -87,12 +88,22 @@ export const TimetableWeekGrid: React.FC<TimetableWeekGridProps> = ({
                   ((endMin - startMin) / 60) * HOUR_HEIGHT_PX - 2
                 );
                 const shadeIdx = courseShadeMap.get(course.name.trim()) ?? 0;
+                const positionStyle: React.CSSProperties =
+                  colCount > 1
+                    ? {
+                        top: `${top}px`,
+                        height: `${height}px`,
+                        left: `calc(${(colIndex / colCount) * 100}% + 2px)`,
+                        width: `calc(${100 / colCount}% - 4px)`,
+                        right: 'auto',
+                      }
+                    : { top: `${top}px`, height: `${height}px` };
                 return (
                   <button
                     key={course.id ?? `${day}-${idx}`}
                     type="button"
                     className={`timetable-course-block shade-${shadeIdx}`}
-                    style={{ top: `${top}px`, height: `${height}px` }}
+                    style={positionStyle}
                     onClick={() => onSelectCourse(course)}
                     title={`${course.name} (${course.startTime}~${course.endTime}) · ${formatCourseRoom(course)}`}
                   >

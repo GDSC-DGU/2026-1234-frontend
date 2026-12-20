@@ -266,7 +266,7 @@ export const GuideWorkspacePage: React.FC = () => {
               hasServerError={mapNav.hasServerError}
               displayedArtifactError={mapNav.displayedArtifactError}
               onClose={closeArtifact}
-              onCloseBuildingDetail={() => mapNav.setSelectedBuilding(null)}
+              onCloseBuildingDetail={mapNav.handleCloseBuildingDetail}
               onSelectFrom={(place) =>
                 void mapNav.applyEndpointSelection(place, 'FROM')
               }

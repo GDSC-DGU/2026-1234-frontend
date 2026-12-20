@@ -7,6 +7,7 @@ import {
   getLocationBadge,
   getTimetableHourRange,
   getVisibleDays,
+  layoutDayCourses,
   timeToMinutes,
 } from './timetableUtils';
 
@@ -181,5 +182,18 @@ describe('timetableUtils', () => {
     expect(map.get('알고리즘')).toBe(0);
     expect(map.get('운영체제')).toBe(1);
     expect(map.size).toBe(2);
+  });
+
+  it('layoutDayCourses splits overlapping courses into columns and keeps isolated ones full-width', () => {
+    const courses = [
+      makeCourse({ id: 1, name: '1부 수업', startTime: '09:00', endTime: '10:30' }),
+      makeCourse({ id: 2, name: '2부 수업', startTime: '09:30', endTime: '11:00' }),
+      makeCourse({ id: 3, name: '오후 수업', startTime: '13:00', endTime: '14:30' }),
+    ];
+    const laidOut = layoutDayCourses(courses);
+    expect(laidOut).toHaveLength(3);
+    expect(laidOut[0]).toMatchObject({ colIndex: 0, colCount: 2 });
+    expect(laidOut[1]).toMatchObject({ colIndex: 1, colCount: 2 });
+    expect(laidOut[2]).toMatchObject({ colIndex: 0, colCount: 1 });
   });
 });

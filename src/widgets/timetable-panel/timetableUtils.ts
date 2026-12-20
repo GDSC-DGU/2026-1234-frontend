@@ -120,3 +120,74 @@ export function buildCourseShadeMap(courses: Course[]): Map<string, number> {
   }
   return map;
 }
+
+export interface LaidOutCourse {
+  course: Course;
+  colIndex: number;
+  colCount: number;
+}
+
+/**
+ * 같은 요일에 동시간대 겹치는 수업들을 겹침 클러스터 단위로 좌우 컬럼 분할한다.
+ */
+export function layoutDayCourses(dayCourses: Course[]): LaidOutCourse[] {
+  if (dayCourses.length === 0) return [];
+
+  const sorted = dayCourses
+    .map((course) => ({
+      course,
+      startMin: timeToMinutes(course.startTime),
+      endMin: Math.max(
+        timeToMinutes(course.endTime),
+        timeToMinutes(course.startTime) + 1
+      ),
+    }))
+    .sort((a, b) => a.startMin - b.startMin || b.endMin - a.endMin);
+
+  const result: LaidOutCourse[] = [];
+  let cluster: Array<{
+    course: Course;
+    startMin: number;
+    endMin: number;
+    colIndex: number;
+  }> = [];
+  let colEnds: number[] = [];
+  let clusterMaxEnd = -1;
+
+  const flushCluster = () => {
+    if (cluster.length === 0) return;
+    const colCount = colEnds.length;
+    for (const item of cluster) {
+      result.push({
+        course: item.course,
+        colIndex: item.colIndex,
+        colCount,
+      });
+    }
+    cluster = [];
+    colEnds = [];
+    clusterMaxEnd = -1;
+  };
+
+  for (const item of sorted) {
+    if (cluster.length > 0 && item.startMin >= clusterMaxEnd) {
+      flushCluster();
+    }
+
+    let colIndex = colEnds.findIndex((end) => end <= item.startMin);
+    if (colIndex === -1) {
+      colIndex = colEnds.length;
+      colEnds.push(item.endMin);
+    } else {
+      colEnds[colIndex] = item.endMin;
+    }
+
+    cluster.push({ ...item, colIndex });
+    if (item.endMin > clusterMaxEnd) {
+      clusterMaxEnd = item.endMin;
+    }
+  }
+  flushCluster();
+
+  return result;
+}

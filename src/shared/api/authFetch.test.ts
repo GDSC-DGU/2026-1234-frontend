@@ -118,4 +118,28 @@ describe('createAuthorizedJsonClient', () => {
       debugMessage: 'offline',
     });
   });
+
+  it('토큰 조회 중 예외가 발생하면 401 UNAUTHORIZED로 변환한다', async () => {
+    vi.mocked(getFirebaseIdToken).mockRejectedValueOnce(
+      new Error('token-refresh-failed')
+    );
+
+    await expect(requestJson('/users/me')).rejects.toMatchObject({
+      status: 401,
+      code: 'UNAUTHORIZED',
+      debugMessage: 'token-refresh-failed',
+    });
+  });
+
+  it('200 응답 본문이 유효한 JSON이 아니면 500 INTERNAL_ERROR로 변환한다', async () => {
+    vi.mocked(getFirebaseIdToken).mockResolvedValueOnce('test-token');
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response('<html>not json</html>', { status: 200 })
+    );
+
+    await expect(requestJson('/users/me')).rejects.toMatchObject({
+      status: 500,
+      code: 'INTERNAL_ERROR',
+    });
+  });
 });

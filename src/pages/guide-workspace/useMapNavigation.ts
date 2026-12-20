@@ -422,12 +422,26 @@ export function useMapNavigation({
       if (reqId !== requestIdRef.current) return;
       setSelectedBuilding(detail);
       setArtifactTitle(`${detail.name} 정보`);
+      setArtifactSubtitle(null);
       setArtifactError(null);
     } catch (err) {
       if (reqId !== requestIdRef.current) return;
       if (err instanceof ApiClientError) setArtifactError(err.message);
     }
   };
+
+  const handleCloseBuildingDetail = useCallback(() => {
+    setSelectedBuilding(null);
+    if (routeResult) {
+      const { from, to } = routeResult.summary;
+      setArtifactTitle(`${from.name} → ${to.name}`);
+    } else {
+      setArtifactTitle(
+        useMock ? '동국대 2D 캠퍼스 지도 (Mock)' : '동국대 2D 캠퍼스 지도'
+      );
+    }
+    setArtifactSubtitle(null);
+  }, [routeResult, setArtifactSubtitle, setArtifactTitle, useMock]);
 
   const handleSetBuildingAsEndpoint = async (
     buildingId: number,
@@ -548,6 +562,7 @@ export function useMapNavigation({
     handleSwapPlaces,
     handleMapPixelClick,
     handleSelectBuildingOnMap,
+    handleCloseBuildingDetail,
     handleSetBuildingAsEndpoint,
     handleOpenNextCourseRoute,
     handleFallbackToMock,
