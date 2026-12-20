@@ -66,7 +66,6 @@ export function useWorkspaceChat({
   const avoidRoad = useRouteUiStore((s) => s.avoidRoad);
   const avoidStairs = useRouteUiStore((s) => s.avoidStairs);
 
-  const artifact = useWorkspaceUiStore((s) => s.artifact);
   const setActiveSection = useWorkspaceUiStore((s) => s.setActiveSection);
   const setArtifact = useWorkspaceUiStore((s) => s.setArtifact);
   const setIsStepsSheetOpen = useWorkspaceUiStore((s) => s.setIsStepsSheetOpen);
@@ -99,15 +98,21 @@ export function useWorkspaceChat({
 
   const chatSessionVersionRef = useRef(0);
   const activeConversationIdRef = useRef<number | null>(null);
+  const currentUserIdRef = useRef<number | null>(currentUser?.id ?? null);
   const deletingIdsRef = useRef<Set<number>>(new Set());
 
   useEffect(() => {
     activeConversationIdRef.current = activeConversationId;
   }, [activeConversationId]);
 
+  useEffect(() => {
+    currentUserIdRef.current = currentUser?.id ?? null;
+  }, [currentUser]);
+
   const resetChatSession = useCallback(
     (opts?: { clearMessages?: boolean }) => {
       chatSessionVersionRef.current += 1;
+      activeConversationIdRef.current = null;
       setActiveConversationId(null);
       if (opts?.clearMessages) {
         setIsLoading(false);
@@ -163,6 +168,7 @@ export function useWorkspaceChat({
     try {
       const detail = await fetchConversationDetail(convId);
       if (sessionVer !== chatSessionVersionRef.current) return;
+      activeConversationIdRef.current = detail.id;
       setActiveConversationId(detail.id);
       setMessages(
         detail.messages.map((m) =>
@@ -196,30 +202,46 @@ export function useWorkspaceChat({
 
   const clearDeletedActiveConversation = (convId: number) => {
     if (activeConversationIdRef.current !== convId) return;
+    const currentArtifact = useWorkspaceUiStore.getState().artifact;
     resetChatSession({ clearMessages: true });
     mapNav.clearNavigationView();
     clearActiveArtifactView({
-      closeArtifactPanel: artifact === 'notice' || artifact === 'map',
+      closeArtifactPanel:
+        currentArtifact === 'notice' || currentArtifact === 'map',
     });
   };
 
   const handleDeleteConversation = async (convId: number) => {
     if (deletingIdsRef.current.has(convId)) return;
+    const ownerUserId = currentUser?.id ?? null;
+    const sessionVer = chatSessionVersionRef.current;
     deletingIdsRef.current.add(convId);
     setDeletingConversationIds(new Set(deletingIdsRef.current));
 
     try {
       await deleteConversationMutation.mutateAsync(convId);
+      if (
+        ownerUserId === null ||
+        currentUserIdRef.current !== ownerUserId
+      ) {
+        return;
+      }
       clearDeletedActiveConversation(convId);
     } catch (err) {
+      if (
+        ownerUserId === null ||
+        currentUserIdRef.current !== ownerUserId
+      ) {
+        return;
+      }
       if (
         err instanceof PortalApiError &&
         err.code === 'CONVERSATION_NOT_FOUND'
       ) {
         clearDeletedActiveConversation(convId);
-        void invalidateConversationsCache();
         return;
       }
+      if (sessionVer !== chatSessionVersionRef.current) return;
       const msg =
         err instanceof PortalApiError
           ? err.message
@@ -277,6 +299,12 @@ export function useWorkspaceChat({
 
     // 로그인 사용자는 백엔드 인증·채팅 API(/conversations)로 전송
     if (currentUser) {
+      if (
+        activeConversationIdRef.current !== null &&
+        deletingIdsRef.current.has(activeConversationIdRef.current)
+      ) {
+        return;
+      }
       if (text.length > 2000) {
         appendAssistantMessage('메시지는 2,000자 이하로 입력해 주세요.', {
           isError: true,
@@ -293,7 +321,7 @@ export function useWorkspaceChat({
       setIsLoading(true);
 
       try {
-        let convId = activeConversationId;
+        let convId = activeConversationIdRef.current;
         if (convId === null) {
           const created = await createConversation();
           if (sessionVer !== chatSessionVersionRef.current) {
@@ -301,6 +329,7 @@ export function useWorkspaceChat({
             return;
           }
           convId = created.id;
+          activeConversationIdRef.current = convId;
           setActiveConversationId(convId);
           prependConversationCache(created);
         }
@@ -342,6 +371,7 @@ export function useWorkspaceChat({
         if (sessionVer !== chatSessionVersionRef.current) return;
         if (err instanceof PortalApiError) {
           if (err.code === 'CONVERSATION_NOT_FOUND') {
+            activeConversationIdRef.current = null;
             setActiveConversationId(null);
             void invalidateConversationsCache();
           }

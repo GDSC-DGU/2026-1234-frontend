@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ConversationSummary } from '../types/portal';
+import { getCurrentFirebaseUser } from './firebaseAuth';
 import {
   deleteConversation,
   fetchConversations,
@@ -49,6 +50,19 @@ export function restoreConversationToCache(
   ];
 }
 
+export function restoreConversationIfPresent(
+  list: ConversationSummary[] | undefined,
+  snapshot: RemovedConversationSnapshot
+): ConversationSummary[] | undefined {
+  if (!list) return list;
+  return restoreConversationToCache(list, snapshot);
+}
+
+interface DeleteConversationContext {
+  snapshot?: RemovedConversationSnapshot;
+  ownerUid: string | null;
+}
+
 export function useConversationsQuery(enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.conversations(),
@@ -64,8 +78,12 @@ export function useDeleteConversationMutation() {
   return useMutation({
     mutationKey: DELETE_CONVERSATION_MUTATION_KEY,
     mutationFn: (convId: number) => deleteConversation(convId),
-    onMutate: async (convId) => {
+    onMutate: async (convId): Promise<DeleteConversationContext> => {
+      const ownerUid = getCurrentFirebaseUser()?.uid ?? null;
       await queryClient.cancelQueries({ queryKey: queryKeys.conversations() });
+      if (!ownerUid || getCurrentFirebaseUser()?.uid !== ownerUid) {
+        return { ownerUid };
+      }
       let snapshot: RemovedConversationSnapshot | undefined;
       queryClient.setQueryData<ConversationSummary[]>(
         queryKeys.conversations(),
@@ -76,22 +94,34 @@ export function useDeleteConversationMutation() {
           return result.next;
         }
       );
-      return snapshot;
+      return { snapshot, ownerUid };
     },
-    onError: (err, _convId, snapshot) => {
+    onError: (err, _convId, context) => {
       if (
         err instanceof PortalApiError &&
         err.code === 'CONVERSATION_NOT_FOUND'
       ) {
         return;
       }
-      if (!snapshot) return;
+      if (!context?.snapshot) return;
+      if (
+        !context.ownerUid ||
+        getCurrentFirebaseUser()?.uid !== context.ownerUid
+      ) {
+        return;
+      }
       queryClient.setQueryData<ConversationSummary[]>(
         queryKeys.conversations(),
-        (prev) => restoreConversationToCache(prev ?? [], snapshot)
+        (prev) => restoreConversationIfPresent(prev, context.snapshot!)
       );
     },
-    onSettled: () => {
+    onSettled: (_data, _error, _convId, context) => {
+      if (
+        !context?.ownerUid ||
+        getCurrentFirebaseUser()?.uid !== context.ownerUid
+      ) {
+        return;
+      }
       if (
         queryClient.isMutating({
           mutationKey: DELETE_CONVERSATION_MUTATION_KEY,
