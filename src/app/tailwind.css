@@ -26,3 +26,92 @@
   --radius-sm: 6px;
   --radius-lg: 10px;
 }
+
+@keyframes akobot-dot-pulse {
+  0%,
+  80%,
+  100% {
+    opacity: 0.28;
+    transform: translateY(0) scale(0.85);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2.5px) scale(1);
+  }
+}
+
+@keyframes akobot-avatar-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 108, 38, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(239, 108, 38, 0.08);
+  }
+}
+
+@keyframes akobot-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+@keyframes akobot-stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@layer utilities {
+  .akobot-dot {
+    animation: akobot-dot-pulse 1.2s ease-in-out infinite;
+  }
+
+  .akobot-avatar-pulse {
+    animation: akobot-avatar-pulse 1.8s ease-in-out infinite;
+  }
+
+  .akobot-shimmer-text {
+    background: linear-gradient(
+      90deg,
+      #666666 0%,
+      #666666 36%,
+      #a8a8a4 50%,
+      #666666 64%,
+      #666666 100%
+    );
+    background-size: 220% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    animation: akobot-shimmer 2.1s linear infinite;
+  }
+
+  .akobot-stage-in {
+    animation:
+      akobot-shimmer 2.1s linear infinite,
+      akobot-stage-in 0.22s ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .akobot-dot,
+    .akobot-avatar-pulse,
+    .akobot-stage-in {
+      animation: none;
+    }
+
+    .akobot-shimmer-text {
+      background: none;
+      color: var(--color-muted);
+      animation: none;
+    }
+  }
+}

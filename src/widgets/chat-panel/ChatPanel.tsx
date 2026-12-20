@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { RouteMode } from '../../shared/types/api';
 import type { ChatArtifactPayload } from '../../shared/types/ui';
 import { Icon, type IconName } from '../../shared/ui/Icon';
+import { ChatLoadingIndicator } from './ChatLoadingIndicator';
 import { ChatMarkdown } from './ChatMarkdown';
 import { ComposerMetaBar } from './ComposerMetaBar';
 import { QuickPromptChips } from './QuickPromptChips';
@@ -129,6 +130,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages.length, isLoading]);
+
+  const latestUserPrompt =
+    [...messages].reverse().find((m) => m.role === 'user')?.text ?? '';
 
   const isInputBusy =
     isLoading || isLoadingConversation || isDeletingActiveConversation;
@@ -309,18 +313,10 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         )}
 
         {isLoading && !isLoadingConversation && (
-          <div className="assistant-message">
-            <span className="assistant-avatar" aria-hidden="true">
-              A
-            </span>
-            <div className="assistant-body">
-              <p className="assistant-text">
-                {isAuthenticated
-                  ? '답변을 준비하고 있어요...'
-                  : '캠퍼스 정보를 찾고 있어요...'}
-              </p>
-            </div>
-          </div>
+          <ChatLoadingIndicator
+            latestUserPrompt={latestUserPrompt}
+            isAuthenticated={isAuthenticated}
+          />
         )}
 
         <div ref={messagesEndRef} />
