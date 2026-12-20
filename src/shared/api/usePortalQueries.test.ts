@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ConversationSummary } from '../types/portal';
 import {
   removeConversationFromCache,
+  restoreConversationIfPresent,
   restoreConversationToCache,
 } from './usePortalQueries';
 
@@ -70,5 +71,26 @@ describe('conversation optimistic delete cache helpers', () => {
     });
 
     expect(restored).toBe(list);
+  });
+
+  it('로그아웃 등으로 캐시가 비워진 상태(undefined)에서는 복원하지 않는다', () => {
+    const conv1 = makeConv(1);
+
+    const restored = restoreConversationIfPresent(undefined, {
+      removedItem: conv1,
+      removedIndex: 0,
+    });
+
+    expect(restored).toBeUndefined();
+  });
+
+  it('마지막 1개 대화 삭제 실패 시 빈 배열 캐시에는 정상 복원한다', () => {
+    const conv1 = makeConv(1);
+    const { next, snapshot } = removeConversationFromCache([conv1], 1);
+
+    expect(next).toEqual([]);
+    const restored = restoreConversationIfPresent(next, snapshot!);
+
+    expect(restored).toEqual([conv1]);
   });
 });
