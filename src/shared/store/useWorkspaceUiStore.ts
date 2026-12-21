@@ -56,6 +56,7 @@ interface WorkspaceUiState {
   openTimetableArtifact: () => void;
   openArchiveArtifact: () => void;
   openFreshmanArtifact: () => void;
+  openMyPageArtifact: () => void;
   closeArtifact: () => void;
   clearActiveArtifactView: (opts?: {
     title?: string;
@@ -177,6 +178,13 @@ export const useWorkspaceUiStore = create<WorkspaceUiState>((set) => ({
       activeSection: 'freshman',
       artifactTitle: '신입생 가이드',
       artifact: 'freshman',
+    }),
+
+  openMyPageArtifact: () =>
+    set({
+      activeSection: 'mypage',
+      artifactTitle: '마이페이지',
+      artifact: 'mypage',
     }),
 
   closeArtifact: () =>

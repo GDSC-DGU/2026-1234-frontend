@@ -19,6 +19,7 @@ export type NavSectionKey =
   | 'saved'
   | 'archive'
   | 'freshman'
+  | 'mypage'
   | 'notice';
 
 /** 우측 아티팩트 패널 종류 */
@@ -28,6 +29,7 @@ export type ArtifactKind =
   | 'timetable'
   | 'archive'
   | 'freshman'
+  | 'mypage'
   | null;
 
 /** 사이드바 상단 빠른 검증 루트 프리셋 */

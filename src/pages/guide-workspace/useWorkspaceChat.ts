@@ -87,6 +87,7 @@ export function useWorkspaceChat({
   const openFreshmanArtifact = useWorkspaceUiStore(
     (s) => s.openFreshmanArtifact
   );
+  const openMyPageArtifact = useWorkspaceUiStore((s) => s.openMyPageArtifact);
   const clearActiveArtifactView = useWorkspaceUiStore(
     (s) => s.clearActiveArtifactView
   );
@@ -172,6 +173,11 @@ export function useWorkspaceChat({
 
     if (section === 'freshman') {
       openFreshmanArtifact();
+      return;
+    }
+
+    if (section === 'mypage') {
+      openMyPageArtifact();
       return;
     }
 
