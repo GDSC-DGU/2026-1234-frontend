@@ -18,10 +18,17 @@ export type NavSectionKey =
   | 'timetable'
   | 'saved'
   | 'archive'
+  | 'freshman'
   | 'notice';
 
 /** 우측 아티팩트 패널 종류 */
-export type ArtifactKind = 'map' | 'notice' | 'timetable' | 'archive' | null;
+export type ArtifactKind =
+  | 'map'
+  | 'notice'
+  | 'timetable'
+  | 'archive'
+  | 'freshman'
+  | null;
 
 /** 사이드바 상단 빠른 검증 루트 프리셋 */
 export interface RoutePreset {

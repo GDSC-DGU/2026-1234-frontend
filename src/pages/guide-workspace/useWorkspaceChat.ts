@@ -84,6 +84,9 @@ export function useWorkspaceChat({
     (s) => s.openTimetableArtifact
   );
   const openArchiveArtifact = useWorkspaceUiStore((s) => s.openArchiveArtifact);
+  const openFreshmanArtifact = useWorkspaceUiStore(
+    (s) => s.openFreshmanArtifact
+  );
   const clearActiveArtifactView = useWorkspaceUiStore(
     (s) => s.clearActiveArtifactView
   );
@@ -164,6 +167,11 @@ export function useWorkspaceChat({
 
     if (section === 'archive') {
       openArchiveArtifact();
+      return;
+    }
+
+    if (section === 'freshman') {
+      openFreshmanArtifact();
       return;
     }
 

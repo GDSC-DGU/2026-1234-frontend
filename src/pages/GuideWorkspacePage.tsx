@@ -35,6 +35,11 @@ const SavedArchivePanel = lazy(() =>
     default: m.SavedArchivePanel,
   }))
 );
+const FreshmanGuidePanel = lazy(() =>
+  import('../widgets/feedback-spike/FreshmanGuidePanel').then((m) => ({
+    default: m.FreshmanGuidePanel,
+  }))
+);
 
 const ArtifactLoadingFallback: React.FC = () => (
   <aside className="artifact" aria-busy="true" aria-label="패널 불러오는 중">
@@ -340,6 +345,17 @@ export const GuideWorkspacePage: React.FC = () => {
 
               {artifact === 'archive' && (
                 <SavedArchivePanel
+                  isChatCollapsed={isDesktopChatCollapsed}
+                  onToggleChatCollapsed={toggleDesktopChatCollapsed}
+                  onClose={requestClose}
+                  onSelectPrompt={(prompt) =>
+                    void chat.handleSendMessage(prompt)
+                  }
+                />
+              )}
+
+              {artifact === 'freshman' && (
+                <FreshmanGuidePanel
                   isChatCollapsed={isDesktopChatCollapsed}
                   onToggleChatCollapsed={toggleDesktopChatCollapsed}
                   onClose={requestClose}
