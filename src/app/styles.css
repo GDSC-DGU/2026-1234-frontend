@@ -1249,17 +1249,14 @@ button {
   border-radius: 2px;
 }
 
-.legend-outdoor {
+.legend-passed {
   background-color: #222222;
 }
 
-.legend-indoor {
-  border-bottom: 3px dashed #2563eb;
+.legend-remaining {
+  border-bottom: 3px dashed #222222;
   height: 0;
-}
-
-.legend-shortcut {
-  background-color: var(--orange);
+  opacity: 0.72;
 }
 
 .checkbox-option {
@@ -3440,7 +3437,8 @@ button {
   .artifact-map .artifact-top-controls {
     display: flex;
     align-items: center;
-    gap: 10px;
+    justify-content: space-between;
+    gap: 12px;
     padding: 4px 18px 12px;
     border-bottom: 1px solid var(--line);
     background: var(--paper);
@@ -3450,6 +3448,7 @@ button {
     display: block;
     flex: 1 1 auto;
     min-width: 0;
+    max-width: 540px;
   }
 
   .artifact-map .artifact-search-bar {

@@ -18,6 +18,7 @@ import {
   isNearPoint,
   LABEL_HIDE_ZOOM,
   MAX_FIT_ZOOM,
+  splitPolylineAtPoint,
   toLatLng,
 } from './map2dGeometry';
 import {
@@ -235,7 +236,6 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
     if (!routeResult) return;
 
     routeResult.segments.forEach((seg) => {
-      const latlngs = seg.points.map(toLatLng);
       const isSelectedSeg = activeSegment?.index === seg.index;
       // 현재 선택된 step이 실내 구간일 때 다른 건물·다른 층 segment는 흐리게 표시
       const dim =
@@ -243,40 +243,65 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
         (activeSegment?.buildingId !== seg.buildingId ||
           activeSegment?.floor !== seg.floor) &&
         !isSelectedSeg;
-      const opacity = dim ? 0.28 : 1;
-      const color = seg.isShortcut
-        ? '#ef6c26' // 지름길 구간 강조 색상 (시안 오렌지)
-        : seg.indoor
-        ? '#2563eb' // 실내 구간 색상
-        : '#222222'; // 실외 구간 색상
+      const passedOpacity = dim ? 0.25 : 1;
+      const remainingOpacity = dim ? 0.22 : 0.72;
+      const color = '#222222';
+      const weight = 5;
 
-      if (isSelectedSeg) {
-        L.polyline(latlngs, {
-          color: '#fde047',
-          weight: 13,
-          opacity,
+      // 온 길(실선) vs 가야할 길(점선) 분리
+      let passedPts: { x: number; y: number }[] = [];
+      let remainingPts: { x: number; y: number }[] = seg.points;
+
+      if (activeSegment && activeStep) {
+        if (seg.index < activeSegment.index) {
+          passedPts = seg.points;
+          remainingPts = [];
+        } else if (seg.index === activeSegment.index) {
+          const split = splitPolylineAtPoint(seg.points, activeStep.position);
+          passedPts = split.passed;
+          remainingPts = split.remaining;
+        }
+      }
+
+      if (passedPts.length >= 2) {
+        L.polyline(passedPts.map(toLatLng), {
+          color,
+          weight,
+          opacity: passedOpacity,
           lineCap: 'round',
           lineJoin: 'round',
           interactive: false,
         }).addTo(group);
       }
-      L.polyline(latlngs, {
-        color,
-        weight: seg.isShortcut ? 7 : 5,
-        opacity,
-        dashArray: seg.indoor ? '9 6' : undefined,
-        lineCap: 'round',
-        lineJoin: 'round',
-        interactive: false,
-      }).addTo(group);
+
+      if (remainingPts.length >= 2) {
+        L.polyline(remainingPts.map(toLatLng), {
+          color,
+          weight,
+          opacity: remainingOpacity,
+          dashArray: '6 8',
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }).addTo(group);
+      }
+
       seg.points.forEach((pt) => {
+        const isPassedPt =
+          passedPts.length >= 2 &&
+          passedPts.some((p) => p.x === pt.x && p.y === pt.y) &&
+          !(
+            remainingPts.length >= 2 &&
+            remainingPts.some((p) => p.x === pt.x && p.y === pt.y)
+          );
+        const ptOpacity = isPassedPt ? passedOpacity : remainingOpacity;
         L.circleMarker(toLatLng(pt), {
           radius: 4,
           color,
           weight: 2,
           fillColor: '#ffffff',
-          fillOpacity: opacity,
-          opacity,
+          fillOpacity: ptOpacity,
+          opacity: ptOpacity,
           interactive: false,
         }).addTo(group);
       });
@@ -508,13 +533,10 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
         {/* 좌상단: 간결한 범례 + 라벨 토글 */}
         <div className="map2d-float map2d-float-legend">
           <span className="legend-item">
-            <span className="legend-line legend-outdoor" /> 실외
+            <span className="legend-line legend-passed" /> 온 길
           </span>
           <span className="legend-item">
-            <span className="legend-line legend-indoor" /> 실내
-          </span>
-          <span className="legend-item">
-            <span className="legend-line legend-shortcut" /> 지름길
+            <span className="legend-line legend-remaining" /> 가야할 길
           </span>
           <label className="checkbox-option">
             <input
