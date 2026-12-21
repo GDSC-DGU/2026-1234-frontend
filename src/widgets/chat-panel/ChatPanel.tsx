@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { RouteMode } from '../../shared/types/api';
 import type { ChatArtifactPayload } from '../../shared/types/ui';
 import { Icon, type IconName } from '../../shared/ui/Icon';
+import { useSavedItemsStore } from '../../features/feedback-spike/useSavedItemsStore';
 import { ChatLoadingIndicator } from './ChatLoadingIndicator';
 import { ChatMarkdown } from './ChatMarkdown';
 import { ComposerMetaBar } from './ComposerMetaBar';
@@ -128,6 +129,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const prevUserCountRef = useRef(0);
   const prevLoadingConversationRef = useRef(isLoadingConversation);
   const [anchorLatestTurn, setAnchorLatestTurn] = useState(false);
+  const savedItems = useSavedItemsStore((s) => s.items);
+  const saveArchiveItem = useSavedItemsStore((s) => s.saveItem);
 
   const userMessageCount = messages.reduce(
     (count, m) => (m.role === 'user' ? count + 1 : count),
@@ -359,6 +362,33 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                   {s}
                 </button>
               ))}
+            </div>
+          )}
+
+          {!msg.isError && msg.text.trim().length > 0 && (
+            <div style={{ marginTop: 8 }}>
+              {(() => {
+                const snippetTitle = msg.text.trim().split('\n')[0].slice(0, 36);
+                const alreadySaved = savedItems.some(
+                  (it) => it.category === 'chat' && it.title === snippetTitle
+                );
+                return (
+                  <button
+                    type="button"
+                    className="assistant-suggestion-chip"
+                    onClick={() =>
+                      saveArchiveItem({
+                        category: 'chat',
+                        title: snippetTitle,
+                        summary: msg.text.trim().slice(0, 120),
+                        prompt: snippetTitle,
+                      })
+                    }
+                  >
+                    {alreadySaved ? '★ 저장됨' : '☆ 대화 저장'}
+                  </button>
+                );
+              })()}
             </div>
           )}
         </div>

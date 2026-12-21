@@ -54,6 +54,7 @@ interface WorkspaceUiState {
     cardsTitle?: string;
   }) => void;
   openTimetableArtifact: () => void;
+  openArchiveArtifact: () => void;
   closeArtifact: () => void;
   clearActiveArtifactView: (opts?: {
     title?: string;
@@ -161,6 +162,13 @@ export const useWorkspaceUiStore = create<WorkspaceUiState>((set) => ({
       activeSection: 'timetable',
       artifactTitle: '내 시간표',
       artifact: 'timetable',
+    }),
+
+  openArchiveArtifact: () =>
+    set({
+      activeSection: 'archive',
+      artifactTitle: '저장함',
+      artifact: 'archive',
     }),
 
   closeArtifact: () =>

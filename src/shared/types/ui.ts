@@ -12,10 +12,16 @@ import type { ChatCard } from './portal';
 export type MapPickTarget = 'FROM' | 'TO' | null;
 
 /** 좌측 사이드바 활성 섹션 */
-export type NavSectionKey = 'chat' | 'map' | 'timetable' | 'saved' | 'notice';
+export type NavSectionKey =
+  | 'chat'
+  | 'map'
+  | 'timetable'
+  | 'saved'
+  | 'archive'
+  | 'notice';
 
 /** 우측 아티팩트 패널 종류 */
-export type ArtifactKind = 'map' | 'notice' | 'timetable' | null;
+export type ArtifactKind = 'map' | 'notice' | 'timetable' | 'archive' | null;
 
 /** 사이드바 상단 빠른 검증 루트 프리셋 */
 export interface RoutePreset {
