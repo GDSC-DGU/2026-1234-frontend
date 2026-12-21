@@ -235,14 +235,14 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
           disabled={authLoading}
           aria-label={
             user
-              ? '로그아웃'
+              ? '계정 설정 (로그아웃·회원 탈퇴)'
               : useMock || hasServerError
               ? '실서버 연결 또는 로그인'
               : 'Google 계정으로 로그인'
           }
           title={
             user
-              ? '클릭하여 로그아웃'
+              ? '클릭하여 로그아웃 또는 회원 탈퇴'
               : useMock || hasServerError
               ? '클릭하여 Google 로그인 / 실서버 재연결'
               : '클릭하여 Google 계정으로 로그인'
