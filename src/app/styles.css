@@ -3384,6 +3384,12 @@ button {
   overflow: hidden;
 }
 
+.artifact-top-controls {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 1050;
+}
+
 .artifact-search-slot {
   display: none;
   flex: 0 0 auto;
@@ -3410,7 +3416,8 @@ button {
 }
 
 .artifact-side-column,
-.side-panel-toggle-btn {
+.side-panel-toggle-btn,
+.map-pick-floating-hint {
   display: none;
 }
 
@@ -3419,33 +3426,93 @@ button {
 }
 
 @container artifact (min-width: 780px) {
+  .artifact-map .artifact-header {
+    min-height: 50px;
+    padding: 8px 16px;
+  }
+
   .artifact-map .header-search-toggle {
     display: none;
   }
 
-  .artifact-map .artifact-map-stage {
-    background: var(--sidebar);
+  /* Compact single-row search + pick toolbar */
+  .artifact-map .artifact-top-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
   }
 
   .artifact-map .artifact-search-slot {
     display: block;
-    padding: 12px 20px 2px;
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .artifact-map .artifact-search-bar {
-    padding: 8px 12px;
+    padding: 0;
     border: 0;
-    border-radius: 12px;
-    background: var(--paper);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    background: transparent;
     animation: none;
+    gap: 6px;
   }
 
+  .artifact-map .route-search-field {
+    height: 32px;
+    padding: 0 9px;
+    border: 0;
+    background: var(--sidebar);
+  }
+
+  .artifact-map .route-search-field:focus-within {
+    background: var(--paper);
+    box-shadow: 0 0 0 1.5px var(--orange);
+  }
+
+  .artifact-map .route-swap-btn {
+    border: 0;
+    background: var(--sidebar);
+    height: 32px;
+    width: 30px;
+  }
+
+  .artifact-map .artifact-pick-bar {
+    flex: 0 0 auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .artifact-map .artifact-pick-hint {
+    display: none;
+  }
+
+  .artifact-map .map-pick-floating-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 600;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(24, 24, 24, 0.88);
+    color: #fff;
+    font-size: 12px;
+    pointer-events: none;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+  }
+
+  /* Full-bleed edge-to-edge map + fixed slim 292px side panel */
   .artifact-map .artifact-map-workspace {
     display: grid;
-    grid-template-columns: minmax(0, 1.65fr) minmax(290px, 1fr);
-    gap: 14px;
-    padding: 10px 20px 16px;
+    grid-template-columns: minmax(0, 1fr) 292px;
+    gap: 0;
+    padding: 0;
   }
 
   .artifact-map .artifact-map-workspace.side-collapsed {
@@ -3461,38 +3528,35 @@ button {
     align-items: center;
   }
 
-  .artifact-map .artifact-map-card {
-    border-radius: 14px;
-    background: var(--paper);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
-  }
-
-  .artifact-map .artifact-pick-bar {
-    background: var(--paper);
-    padding: 10px 14px;
-  }
-
   .artifact-map .artifact-side-column {
     display: flex;
     flex-direction: column;
     min-height: 0;
-    border-radius: 14px;
+    border-left: 1px solid var(--line);
     background: var(--paper);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
     overflow: hidden;
   }
 
-  .artifact-map .artifact-side-column .building-summary {
-    border-top: 0;
-    height: 100%;
-    overflow-y: auto;
-    padding: 18px 18px 20px;
+  .artifact-map .artifact-side-column .steps-sheet-header {
+    padding: 10px 14px;
   }
 
   .artifact-map .artifact-side-column .steps-list {
     flex: 1 1 auto;
     max-height: none;
     overflow-y: auto;
+    padding: 8px 10px 14px;
+  }
+
+  .artifact-map .artifact-side-column .step-row {
+    padding: 8px 10px;
+  }
+
+  .artifact-map .artifact-side-column .building-summary {
+    border-top: 0;
+    height: 100%;
+    overflow-y: auto;
+    padding: 14px 16px 18px;
   }
 
   .artifact-map .artifact-compact-bottom {

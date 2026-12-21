@@ -173,18 +173,70 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
       </header>
 
       <div className="artifact-map-stage">
-        <div
-          className={
-            isSearchOpen ? 'artifact-search-slot is-open' : 'artifact-search-slot'
-          }
-        >
-          <ArtifactRouteSearchBar
-            fromPlace={fromPlace}
-            toPlace={toPlace}
-            onSelectFrom={onSelectFrom}
-            onSelectTo={onSelectTo}
-            onSwapPlaces={onSwapPlaces}
-          />
+        <div className="artifact-top-controls">
+          <div
+            className={
+              isSearchOpen
+                ? 'artifact-search-slot is-open'
+                : 'artifact-search-slot'
+            }
+          >
+            <ArtifactRouteSearchBar
+              fromPlace={fromPlace}
+              toPlace={toPlace}
+              onSelectFrom={onSelectFrom}
+              onSelectTo={onSelectTo}
+              onSwapPlaces={onSwapPlaces}
+            />
+          </div>
+
+          <div className="artifact-pick-bar">
+            <span className="artifact-pick-hint">
+              {mapPickTarget
+                ? `지도를 클릭하면 ${
+                    mapPickTarget === 'FROM' ? '출발지' : '도착지'
+                  }가 지정됩니다.`
+                : '지도에서 건물을 누르거나 출발·도착을 찍어보세요.'}
+            </span>
+            <div className="artifact-pick-buttons">
+              <button
+                type="button"
+                className={
+                  mapPickTarget === 'FROM' ? 'pick-pill active' : 'pick-pill'
+                }
+                onClick={() => toggleMapPickTarget('FROM')}
+              >
+                출발 찍기
+              </button>
+              <button
+                type="button"
+                className={
+                  mapPickTarget === 'TO' ? 'pick-pill active' : 'pick-pill'
+                }
+                onClick={() => toggleMapPickTarget('TO')}
+              >
+                도착 찍기
+              </button>
+              {hasSideContent && (
+                <button
+                  type="button"
+                  className={
+                    isSidePanelCollapsed
+                      ? 'pick-pill side-panel-toggle-btn active'
+                      : 'pick-pill side-panel-toggle-btn'
+                  }
+                  onClick={() => setIsSidePanelCollapsed((prev) => !prev)}
+                  aria-expanded={!isSidePanelCollapsed}
+                >
+                  {isSidePanelCollapsed
+                    ? selectedBuilding
+                      ? '건물 정보'
+                      : '경로 안내'
+                    : '안내 접기'}
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
         {(hasServerError || displayedArtifactError) && (
@@ -231,55 +283,16 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
           }
         >
           <section className="artifact-map-card" aria-label="캠퍼스 지도">
-            <div className="artifact-pick-bar">
-              <span>
-                {mapPickTarget
-                  ? `지도를 클릭하면 ${
-                      mapPickTarget === 'FROM' ? '출발지' : '도착지'
-                    }가 지정됩니다.`
-                  : '지도에서 건물을 누르거나 출발·도착을 찍어보세요.'}
-              </span>
-              <div className="artifact-pick-buttons">
-                <button
-                  type="button"
-                  className={
-                    mapPickTarget === 'FROM' ? 'pick-pill active' : 'pick-pill'
-                  }
-                  onClick={() => toggleMapPickTarget('FROM')}
-                >
-                  출발 찍기
-                </button>
-                <button
-                  type="button"
-                  className={
-                    mapPickTarget === 'TO' ? 'pick-pill active' : 'pick-pill'
-                  }
-                  onClick={() => toggleMapPickTarget('TO')}
-                >
-                  도착 찍기
-                </button>
-                {hasSideContent && (
-                  <button
-                    type="button"
-                    className={
-                      isSidePanelCollapsed
-                        ? 'pick-pill side-panel-toggle-btn active'
-                        : 'pick-pill side-panel-toggle-btn'
-                    }
-                    onClick={() => setIsSidePanelCollapsed((prev) => !prev)}
-                    aria-expanded={!isSidePanelCollapsed}
-                  >
-                    {isSidePanelCollapsed
-                      ? selectedBuilding
-                        ? '건물 정보 열기'
-                        : '경로 안내 열기'
-                      : '안내 접기'}
-                  </button>
-                )}
-              </div>
-            </div>
-
             <div className="artifact-map-wrap">
+              {mapPickTarget && (
+                <div className="map-pick-floating-hint" role="status">
+                  지도를 클릭하면{' '}
+                  <strong>
+                    {mapPickTarget === 'FROM' ? '출발지' : '도착지'}
+                  </strong>
+                  가 지정됩니다
+                </div>
+              )}
               <Map2DViewer
                 mapInfo={mapInfo}
                 buildings={buildings}
