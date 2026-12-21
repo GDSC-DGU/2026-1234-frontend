@@ -27,6 +27,8 @@ interface MapArtifactPanelProps {
   selectedBuilding: BuildingDetailResponse | null;
   hasServerError: boolean;
   displayedArtifactError: string | null;
+  isChatCollapsed?: boolean;
+  onToggleChatCollapsed?: () => void;
   onClose: () => void;
   onCloseBuildingDetail: () => void;
   onSelectFrom: (place: PlaceSummary) => void;
@@ -51,6 +53,8 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
   selectedBuilding,
   hasServerError,
   displayedArtifactError,
+  isChatCollapsed = false,
+  onToggleChatCollapsed,
   onClose,
   onCloseBuildingDetail,
   onSelectFrom,
@@ -98,11 +102,32 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
   return (
     <aside className="artifact" aria-label="캠퍼스 지도 및 길안내 아티팩트">
       <header className="artifact-header">
-        <div className="artifact-header-title">
-          {artifactSubtitle && (
-            <span className="artifact-header-subtitle">{artifactSubtitle}</span>
+        <div className="artifact-header-lead">
+          {onToggleChatCollapsed && (
+            <button
+              type="button"
+              className={
+                isChatCollapsed
+                  ? 'desktop-chat-toggle collapsed'
+                  : 'desktop-chat-toggle'
+              }
+              onClick={onToggleChatCollapsed}
+              aria-pressed={isChatCollapsed}
+              aria-label={isChatCollapsed ? '대화창 펼치기' : '대화창 접기'}
+              title={isChatCollapsed ? '대화창 펼치기' : '대화창 접기'}
+            >
+              <Icon name="panelLeft" size={16} />
+              {isChatCollapsed && <span>대화 열기</span>}
+            </button>
           )}
-          <h2>{artifactTitle}</h2>
+          <div className="artifact-header-title">
+            {artifactSubtitle && (
+              <span className="artifact-header-subtitle">
+                {artifactSubtitle}
+              </span>
+            )}
+            <h2>{artifactTitle}</h2>
+          </div>
         </div>
 
         <div className="artifact-header-actions">

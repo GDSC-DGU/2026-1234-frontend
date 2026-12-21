@@ -3261,3 +3261,108 @@ button {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================================
+ * Desktop Wide Artifact & Collapsible Companion Chat (>= 761px)
+ * ============================================================================ */
+
+.artifact-header-lead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.desktop-chat-toggle {
+  display: none;
+}
+
+@media (min-width: 761px) {
+  .desktop-chat-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    min-width: 32px;
+    padding: 0 7px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--sidebar);
+    color: #555;
+    font-size: 12px;
+    font-weight: 600;
+    flex-shrink: 0;
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+
+  .desktop-chat-toggle:hover {
+    background: #f0f0ee;
+    color: var(--ink);
+  }
+
+  .desktop-chat-toggle.collapsed {
+    padding: 0 11px;
+    background: var(--orange-soft);
+    color: var(--orange);
+  }
+
+  .desktop-chat-toggle.collapsed:hover {
+    background: #ffe6d6;
+    color: var(--orange);
+  }
+
+  /* Invert desktop split ratio when artifact is open: slim chat + wide artifact */
+  .app-shell.artifact-open .chat-main {
+    flex: 0 0 clamp(320px, 31vw, 400px);
+    max-width: 400px;
+    transition: flex-basis 0.24s ease, max-width 0.24s ease, opacity 0.18s ease;
+  }
+
+  .app-shell.artifact-open .artifact {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .app-shell.artifact-open .chat-main .empty-content {
+    width: calc(100% - 32px);
+  }
+
+  .app-shell.artifact-open .chat-main .empty-content h1 {
+    font-size: 24px;
+    letter-spacing: -1.1px;
+  }
+
+  .app-shell.artifact-open .chat-main .lead {
+    margin: 12px 0 20px;
+    font-size: 12px;
+  }
+
+  .app-shell.artifact-open .chat-main .suggestions {
+    width: 100%;
+  }
+
+  .app-shell.artifact-open .chat-main .messages {
+    padding: 24px 18px 20px;
+  }
+
+  .app-shell.artifact-open .chat-main .conversation-composer {
+    padding: 10px 16px 14px;
+  }
+
+  /* Collapse companion chat completely so artifact spans full remaining width */
+  .app-shell.artifact-open.chat-collapsed .chat-main {
+    flex: 0 0 0;
+    width: 0;
+    max-width: 0;
+    min-width: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .app-shell.artifact-open.chat-collapsed .artifact {
+    border-left-color: transparent;
+  }
+}

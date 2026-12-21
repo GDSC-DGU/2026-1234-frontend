@@ -70,6 +70,9 @@ export function useWorkspaceChat({
   const setActiveSection = useWorkspaceUiStore((s) => s.setActiveSection);
   const setArtifact = useWorkspaceUiStore((s) => s.setArtifact);
   const setIsStepsSheetOpen = useWorkspaceUiStore((s) => s.setIsStepsSheetOpen);
+  const setIsDesktopChatCollapsed = useWorkspaceUiStore(
+    (s) => s.setIsDesktopChatCollapsed
+  );
   const setArtifactTitle = useWorkspaceUiStore((s) => s.setArtifactTitle);
   const setArtifactError = useWorkspaceUiStore((s) => s.setArtifactError);
   const registerArtifact = useWorkspaceUiStore((s) => s.registerArtifact);
@@ -181,6 +184,7 @@ export function useWorkspaceChat({
     setIsLoading(false);
     setIsLoadingConversation(true);
     setActiveSection('chat');
+    setIsDesktopChatCollapsed(false);
     try {
       const detail = await fetchConversationDetail(convId);
       if (sessionVer !== chatSessionVersionRef.current) return;
