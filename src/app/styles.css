@@ -3427,20 +3427,21 @@ button {
 
 @container artifact (min-width: 780px) {
   .artifact-map .artifact-header {
-    min-height: 50px;
-    padding: 8px 16px;
+    min-height: 48px;
+    padding: 12px 18px 6px;
+    border-bottom: 0;
   }
 
   .artifact-map .header-search-toggle {
     display: none;
   }
 
-  /* Compact single-row search + pick toolbar */
+  /* Compact single-row search + pick toolbar (seamless under header) */
   .artifact-map .artifact-top-controls {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 7px 14px;
+    padding: 4px 18px 12px;
     border-bottom: 1px solid var(--line);
     background: var(--paper);
   }
@@ -3456,12 +3457,12 @@ button {
     border: 0;
     background: transparent;
     animation: none;
-    gap: 6px;
+    gap: 8px;
   }
 
   .artifact-map .route-search-field {
-    height: 32px;
-    padding: 0 9px;
+    height: 34px;
+    padding: 0 11px;
     border: 0;
     background: var(--sidebar);
   }
@@ -3474,8 +3475,8 @@ button {
   .artifact-map .route-swap-btn {
     border: 0;
     background: var(--sidebar);
-    height: 32px;
-    width: 30px;
+    height: 34px;
+    width: 32px;
   }
 
   .artifact-map .artifact-pick-bar {
@@ -3494,11 +3495,11 @@ button {
     align-items: center;
     gap: 4px;
     position: absolute;
-    top: 12px;
+    top: 14px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 600;
-    padding: 6px 14px;
+    padding: 7px 15px;
     border-radius: 999px;
     background: rgba(24, 24, 24, 0.88);
     color: #fff;
@@ -3507,16 +3508,25 @@ button {
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
   }
 
-  /* Full-bleed edge-to-edge map + fixed slim 292px side panel */
+  /* Full-bleed edge-to-edge map + floating right overlay widget */
   .artifact-map .artifact-map-workspace {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 292px;
-    gap: 0;
+    position: relative;
+    display: block;
     padding: 0;
   }
 
-  .artifact-map .artifact-map-workspace.side-collapsed {
-    grid-template-columns: minmax(0, 1fr);
+  .artifact-map .artifact-map-card {
+    width: 100%;
+    height: 100%;
+  }
+
+  .artifact-map .artifact-map-workspace:not(.side-collapsed) .map-controls {
+    right: 332px;
+    transition: right 0.2s ease;
+  }
+
+  .artifact-map .artifact-map-workspace.side-collapsed .map-controls {
+    transition: right 0.2s ease;
   }
 
   .artifact-map .artifact-map-workspace.side-collapsed .artifact-side-column {
@@ -3529,34 +3539,71 @@ button {
   }
 
   .artifact-map .artifact-side-column {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    bottom: 14px;
+    width: 304px;
+    z-index: 1020;
     display: flex;
     flex-direction: column;
     min-height: 0;
-    border-left: 1px solid var(--line);
+    border: 0;
+    border-radius: 16px;
     background: var(--paper);
+    box-shadow:
+      0 10px 30px rgba(0, 0, 0, 0.11),
+      0 2px 8px rgba(0, 0, 0, 0.05);
     overflow: hidden;
   }
 
+  /* Color-separated header (#fff) vs route list (#f8f8f7); hairline rows with no card boxes or accent border */
   .artifact-map .artifact-side-column .steps-sheet-header {
-    padding: 10px 14px;
+    padding: 16px 18px 14px;
+    border-bottom: 0;
+    background: var(--paper);
+  }
+
+  .artifact-map .artifact-side-column .shortcut-highlight-banner {
+    padding: 9px 18px;
+    border: 0;
   }
 
   .artifact-map .artifact-side-column .steps-list {
     flex: 1 1 auto;
     max-height: none;
     overflow-y: auto;
-    padding: 8px 10px 14px;
+    padding: 4px 0 12px;
+    background: var(--sidebar);
   }
 
   .artifact-map .artifact-side-column .step-row {
-    padding: 8px 10px;
+    padding: 12px 18px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-left: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .artifact-map .artifact-side-column .steps-list li:last-child .step-row {
+    border-bottom: 0;
+  }
+
+  .artifact-map .artifact-side-column .step-row:hover {
+    background: #f0f0ee;
+  }
+
+  .artifact-map .artifact-side-column .step-row-active {
+    border-left: 0;
+    background: var(--orange-soft);
   }
 
   .artifact-map .artifact-side-column .building-summary {
     border-top: 0;
     height: 100%;
     overflow-y: auto;
-    padding: 14px 16px 18px;
+    padding: 18px 18px 20px;
   }
 
   .artifact-map .artifact-compact-bottom {
