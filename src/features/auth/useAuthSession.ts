@@ -5,7 +5,8 @@ import {
   signOutFirebase,
   subscribeAuthState,
 } from '../../shared/api/firebaseAuth';
-import { fetchMe, PortalApiError } from '../../shared/api/portalApi';
+import { deleteMe, fetchMe, PortalApiError } from '../../shared/api/portalApi';
+import { runAccountWithdrawal } from './accountWithdrawal';
 import { clearSessionQueryCache } from '../../shared/api/queryClient';
 import { useWorkspaceUiStore } from '../../shared/store/useWorkspaceUiStore';
 import type { UserResponse } from '../../shared/types/portal';
@@ -81,8 +82,11 @@ export function useAuthSession({
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [remainingToday, setRemainingToday] = useState<number | null>(null);
+  const [isDeletingAccount, setIsDeletingAccount] = useState<boolean>(false);
+  const [deleteAccountError, setDeleteAccountError] = useState<string | null>(
+    null
+  );
 
-  const isLogoutConfirmOpen = useWorkspaceUiStore((s) => s.isLogoutConfirmOpen);
   const setIsLogoutConfirmOpen = useWorkspaceUiStore(
     (s) => s.setIsLogoutConfirmOpen
   );
@@ -93,6 +97,7 @@ export function useAuthSession({
   const hadSignedInUserRef = useRef(false);
   const authSeqRef = useRef(0);
   const mountedRef = useRef(true);
+  const deletingAccountRef = useRef(false);
   const callbacksRef = useRef({ onSignedIn, onSignedOut, onSessionReset });
   useEffect(() => {
     callbacksRef.current = { onSignedIn, onSignedOut, onSessionReset };
@@ -137,6 +142,9 @@ export function useAuthSession({
         if (!mountedRef.current) return;
         setCurrentUser(null);
         setRemainingToday(null);
+        setDeleteAccountError(null);
+        setIsDeletingAccount(false);
+        deletingAccountRef.current = false;
         clearStoredRemainingToday();
         clearArtifactHistory();
         if (hadSignedInUserRef.current) {
@@ -160,14 +168,9 @@ export function useAuthSession({
     };
   }, [clearArtifactHistory, loadCurrentUser]);
 
-  useEffect(() => {
-    if (!isLogoutConfirmOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsLogoutConfirmOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isLogoutConfirmOpen, setIsLogoutConfirmOpen]);
+  const clearDeleteAccountError = useCallback(() => {
+    setDeleteAccountError(null);
+  }, []);
 
   const updateRemainingToday = useCallback((userId: number, count: number) => {
     setRemainingToday(count);
@@ -204,25 +207,70 @@ export function useAuthSession({
     }
   }, [loadCurrentUser]);
 
+  const performLocalSignOut = useCallback(
+    async (opts?: { preserveAuthError?: boolean }) => {
+      authSeqRef.current += 1;
+      setIsLogoutConfirmOpen(false);
+      setDeleteAccountError(null);
+      if (!opts?.preserveAuthError) {
+        setAuthError(null);
+      }
+      setCurrentUser(null);
+      setRemainingToday(null);
+      clearStoredRemainingToday();
+      clearArtifactHistory();
+      hadSignedInUserRef.current = false;
+      callbacksRef.current.onSessionReset?.();
+      clearSessionQueryCache();
+      try {
+        await signOutFirebase();
+      } catch {
+        // 로컬 세션·캐시 초기화 완료 후 Firebase signOut 실패는 무시
+      }
+    },
+    [clearArtifactHistory, setIsLogoutConfirmOpen]
+  );
+
   const handleSignOut = useCallback(async () => {
-    authSeqRef.current += 1;
-    setIsLogoutConfirmOpen(false);
-    setAuthError(null);
-    setRemainingToday(null);
-    clearStoredRemainingToday();
-    hadSignedInUserRef.current = false;
-    callbacksRef.current.onSessionReset?.();
-    clearSessionQueryCache();
-    await signOutFirebase();
-  }, [setIsLogoutConfirmOpen]);
+    await performLocalSignOut();
+  }, [performLocalSignOut]);
+
+  const handleDeleteAccount = useCallback(async () => {
+    if (deletingAccountRef.current) return;
+    deletingAccountRef.current = true;
+    setIsDeletingAccount(true);
+    setDeleteAccountError(null);
+
+    try {
+      const result = await runAccountWithdrawal({
+        deleteAccount: deleteMe,
+        onCompleteLocalSignOut: performLocalSignOut,
+      });
+      if (!mountedRef.current) return;
+      if (result.status === 'unauthorized') {
+        setAuthError(result.message);
+      } else if (result.status === 'error') {
+        setDeleteAccountError(result.message);
+      }
+    } finally {
+      if (mountedRef.current) {
+        setIsDeletingAccount(false);
+      }
+      deletingAccountRef.current = false;
+    }
+  }, [performLocalSignOut]);
 
   return {
     currentUser,
     authLoading,
     authError,
     remainingToday,
+    isDeletingAccount,
+    deleteAccountError,
+    clearDeleteAccountError,
     updateRemainingToday,
     handleSignIn,
     handleSignOut,
+    handleDeleteAccount,
   };
 }

@@ -60,6 +60,13 @@ export async function fetchMe(): Promise<UserResponse> {
   return requestAuthJson<UserResponse>('/users/me');
 }
 
+// DELETE /users/me (회원 탈퇴: 대화·시간표·사용량·카드·사용자 정보 일괄 삭제, 204 No Content)
+export async function deleteMe(): Promise<void> {
+  return requestAuthJson<void>('/users/me', {
+    method: 'DELETE',
+  });
+}
+
 // GET /conversations
 export async function fetchConversations(): Promise<ConversationListResponse> {
   return requestAuthJson<ConversationListResponse>('/conversations');
