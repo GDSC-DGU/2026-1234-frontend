@@ -3609,3 +3609,96 @@ button {
     display: none;
   }
 }
+
+/* ============================================================================
+ * Spike: Hand-Drawn Mascot Click-to-Switch Preview
+ * ============================================================================ */
+
+.spike-welcome-mascot-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+.spike-welcome-mascot-btn:hover {
+  background: rgba(248, 248, 247, 0.85);
+  transform: translateY(-2px);
+}
+
+.spike-welcome-mascot-img {
+  width: 124px;
+  height: 124px;
+  object-fit: contain;
+}
+
+.spike-welcome-mascot-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.assistant-message:has(.spike-avatar-btn) {
+  display: block;
+}
+
+.assistant-message:has(.spike-avatar-btn)::after {
+  content: '';
+  display: block;
+  clear: both;
+}
+
+.assistant-message:has(.spike-avatar-btn) .assistant-body {
+  display: contents;
+}
+
+.assistant-avatar.spike-avatar-btn {
+  float: left;
+  width: 68px;
+  height: 68px;
+  margin: 0 14px 6px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  overflow: visible;
+  transition: transform 0.15s ease;
+}
+
+.assistant-avatar.spike-avatar-btn:hover {
+  transform: scale(1.06);
+}
+
+.assistant-message:has(.spike-avatar-btn) .inline-action,
+.assistant-message:has(.spike-avatar-btn) .inline-actions,
+.assistant-message:has(.spike-avatar-btn) .assistant-suggestions,
+.assistant-message:has(.spike-avatar-btn) .assistant-fallback-row {
+  clear: both;
+}
+
+.spike-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media (max-width: 760px) {
+  .assistant-avatar.spike-avatar-btn {
+    width: 54px;
+    height: 54px;
+    margin: 0 12px 6px 0;
+  }
+
+  .spike-welcome-mascot-img {
+    width: 104px;
+    height: 104px;
+  }
+}

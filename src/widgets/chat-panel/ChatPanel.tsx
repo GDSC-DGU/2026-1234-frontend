@@ -3,6 +3,10 @@ import { RouteMode } from '../../shared/types/api';
 import type { ChatArtifactPayload } from '../../shared/types/ui';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import { useSavedItemsStore } from '../../features/feedback-spike/useSavedItemsStore';
+import {
+  getMascotMeta,
+  useMascotStore,
+} from '../../features/feedback-spike/useMascotStore';
 import { ChatLoadingIndicator } from './ChatLoadingIndicator';
 import { ChatMarkdown } from './ChatMarkdown';
 import { ComposerMetaBar } from './ComposerMetaBar';
@@ -131,6 +135,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const [anchorLatestTurn, setAnchorLatestTurn] = useState(false);
   const savedItems = useSavedItemsStore((s) => s.items);
   const saveArchiveItem = useSavedItemsStore((s) => s.saveItem);
+  const mascotId = useMascotStore((s) => s.mascotId);
+  const cycleMascot = useMascotStore((s) => s.cycleMascot);
+  const mascot = getMascotMeta(mascotId);
 
   const userMessageCount = messages.reduce(
     (count, m) => (m.role === 'user' ? count + 1 : count),
@@ -199,6 +206,22 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           </div>
         )}
         <div className="empty-content">
+          <button
+            type="button"
+            className="spike-welcome-mascot-btn"
+            onClick={cycleMascot}
+            title="클릭해서 손그림 캐릭터 바꾸기"
+            aria-label={`현재 캐릭터 ${mascot.name}, 클릭해서 다음 캐릭터로 전환`}
+          >
+            <img
+              src={mascot.src}
+              alt={mascot.name}
+              className="spike-welcome-mascot-img"
+            />
+            <span className="spike-welcome-mascot-label">
+              {mascot.name} · 클릭해서 바꾸기
+            </span>
+          </button>
           <h1>
             캠퍼스에서 무엇을
             <br />
@@ -282,9 +305,19 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           msg.isError ? 'assistant-message-error' : ''
         }`}
       >
-        <span className="assistant-avatar" aria-hidden="true">
-          A
-        </span>
+        <button
+          type="button"
+          className="assistant-avatar spike-avatar-btn"
+          onClick={cycleMascot}
+          title={`${mascot.name} · 클릭해서 캐릭터 바꾸기`}
+          aria-label={`캐릭터 ${mascot.name}, 클릭해서 바꾸기`}
+        >
+          <img
+            src={mascot.src}
+            alt={mascot.name}
+            className="spike-avatar-img"
+          />
+        </button>
         <div className="assistant-body">
           <ChatMarkdown text={msg.text} isError={msg.isError} />
 

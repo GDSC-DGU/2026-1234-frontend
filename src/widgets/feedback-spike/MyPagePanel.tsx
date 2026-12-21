@@ -3,6 +3,11 @@ import {
   SAVED_CATEGORY_LABELS,
   useSavedItemsStore,
 } from '../../features/feedback-spike/useSavedItemsStore';
+import {
+  getMascotMeta,
+  MASCOTS,
+  useMascotStore,
+} from '../../features/feedback-spike/useMascotStore';
 import { useTimetableQuery } from '../../shared/api/useTimetableQueries';
 import type { NavSectionKey } from '../../shared/types/ui';
 import { Icon } from '../../shared/ui/Icon';
@@ -111,6 +116,10 @@ export const MyPagePanel: React.FC<MyPagePanelProps> = ({
   const [draftStatus, setDraftStatus] = useState(profile.statusMessage);
 
   const savedItems = useSavedItemsStore((s) => s.items);
+  const mascotId = useMascotStore((s) => s.mascotId);
+  const setMascotId = useMascotStore((s) => s.setMascotId);
+  const cycleMascot = useMascotStore((s) => s.cycleMascot);
+  const mascot = getMascotMeta(mascotId);
   const timetableQuery = useTimetableQuery(isAuthenticated);
   const courseCount = isAuthenticated
     ? (timetableQuery.data?.courses.length ?? 0)
@@ -188,10 +197,20 @@ export const MyPagePanel: React.FC<MyPagePanelProps> = ({
           className={`rounded-2xl p-4 transition-colors ${activeTheme.cardClass}`}
         >
           <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-paper font-display text-base font-bold text-ink shadow-xs">
-                {displayName.slice(0, 1).toUpperCase()}
-              </div>
+            <div className="flex items-center gap-3.5">
+              <button
+                type="button"
+                onClick={cycleMascot}
+                title="클릭해서 캐릭터 바꾸기"
+                aria-label={`현재 캐릭터 ${mascot.name}, 클릭해서 다음 캐릭터로 전환`}
+                className="grid h-[72px] w-[72px] shrink-0 place-items-center overflow-hidden rounded-2xl border-0 bg-paper p-1.5 shadow-xs transition-transform hover:scale-105"
+              >
+                <img
+                  src={mascot.src}
+                  alt={mascot.name}
+                  className="h-full w-full object-contain"
+                />
+              </button>
               <div className="min-w-0">
                 <strong className="block text-sm font-bold">
                   {displayName}의 캠퍼스 홈
@@ -248,6 +267,31 @@ export const MyPagePanel: React.FC<MyPagePanelProps> = ({
                 />
               ))}
             </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            {MASCOTS.map((item) => {
+              const selected = item.id === mascotId;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setMascotId(item.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border-0 px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    selected
+                      ? 'bg-orange text-paper'
+                      : 'bg-paper/85 text-ink hover:bg-paper'
+                  }`}
+                >
+                  <img
+                    src={item.src}
+                    alt=""
+                    className="h-4 w-4 object-contain"
+                  />
+                  <span>{item.name}</span>
+                </button>
+              );
+            })}
           </div>
 
           <div className="mt-4 grid grid-cols-3 gap-2">
