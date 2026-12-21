@@ -162,6 +162,8 @@ export function useWorkspaceChat({
     }
 
     setIsStepsSheetOpen(false);
+    // 사이드바에서 지도/건물 아이콘을 직접 눌러 진입하면 PC에서는 지도에 집중할 수 있게 대화창을 접는다
+    setIsDesktopChatCollapsed(true);
     if (section === 'saved') {
       setArtifactTitle(
         mapNav.selectedBuilding
