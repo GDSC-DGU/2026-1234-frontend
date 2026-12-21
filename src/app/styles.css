@@ -1249,17 +1249,14 @@ button {
   border-radius: 2px;
 }
 
-.legend-outdoor {
+.legend-passed {
   background-color: #222222;
 }
 
-.legend-indoor {
-  border-bottom: 3px dashed #2563eb;
+.legend-remaining {
+  border-bottom: 3px dashed #222222;
   height: 0;
-}
-
-.legend-shortcut {
-  background-color: var(--orange);
+  opacity: 0.72;
 }
 
 .checkbox-option {
@@ -3259,5 +3256,356 @@ button {
   .timetable-field-row,
   .timetable-field-row-3 {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================================
+ * Desktop Wide Artifact & Collapsible Companion Chat (>= 761px)
+ * ============================================================================ */
+
+.artifact-header-lead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.desktop-chat-toggle {
+  display: none;
+}
+
+@media (min-width: 761px) {
+  .desktop-chat-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    min-width: 32px;
+    padding: 0 7px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--sidebar);
+    color: #555;
+    font-size: 12px;
+    font-weight: 600;
+    flex-shrink: 0;
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+
+  .desktop-chat-toggle:hover {
+    background: #f0f0ee;
+    color: var(--ink);
+  }
+
+  .desktop-chat-toggle.collapsed {
+    padding: 0 11px;
+    background: var(--orange-soft);
+    color: var(--orange);
+  }
+
+  .desktop-chat-toggle.collapsed:hover {
+    background: #ffe6d6;
+    color: var(--orange);
+  }
+
+  /* Invert desktop split ratio when artifact is open: slim chat + wide artifact */
+  .app-shell.artifact-open .chat-main {
+    flex: 0 0 clamp(320px, 31vw, 400px);
+    max-width: 400px;
+    transition: flex-basis 0.24s ease, max-width 0.24s ease, opacity 0.18s ease;
+  }
+
+  .app-shell.artifact-open .artifact {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .app-shell.artifact-open .chat-main .empty-content {
+    width: calc(100% - 32px);
+  }
+
+  .app-shell.artifact-open .chat-main .empty-content h1 {
+    font-size: 24px;
+    letter-spacing: -1.1px;
+  }
+
+  .app-shell.artifact-open .chat-main .lead {
+    margin: 12px 0 20px;
+    font-size: 12px;
+  }
+
+  .app-shell.artifact-open .chat-main .suggestions {
+    width: 100%;
+  }
+
+  .app-shell.artifact-open .chat-main .messages {
+    padding: 24px 18px 20px;
+  }
+
+  .app-shell.artifact-open .chat-main .conversation-composer {
+    padding: 10px 16px 14px;
+  }
+
+  /* Collapse companion chat completely so artifact spans full remaining width */
+  .app-shell.artifact-open.chat-collapsed .chat-main {
+    flex: 0 0 0;
+    width: 0;
+    max-width: 0;
+    min-width: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .app-shell.artifact-open.chat-collapsed .artifact {
+    border-left-color: transparent;
+  }
+}
+
+/* ============================================================================
+ * Wide Map Artifact 2-Column Workspace (@container >= 780px)
+ * ============================================================================ */
+
+.artifact-map {
+  container-type: inline-size;
+  container-name: artifact;
+}
+
+.artifact-map-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.artifact-top-controls {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 1050;
+}
+
+.artifact-search-slot {
+  display: none;
+  flex: 0 0 auto;
+}
+
+.artifact-search-slot.is-open {
+  display: block;
+}
+
+.artifact-map-workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.artifact-map-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.artifact-side-column,
+.side-panel-toggle-btn,
+.map-pick-floating-hint {
+  display: none;
+}
+
+.artifact-compact-bottom {
+  flex: 0 0 auto;
+}
+
+@container artifact (min-width: 780px) {
+  .artifact-map .artifact-header {
+    min-height: 48px;
+    padding: 12px 18px 6px;
+    border-bottom: 0;
+  }
+
+  .artifact-map .header-search-toggle {
+    display: none;
+  }
+
+  /* Compact single-row search + pick toolbar (seamless under header) */
+  .artifact-map .artifact-top-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 18px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+  }
+
+  .artifact-map .artifact-search-slot {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 540px;
+  }
+
+  .artifact-map .artifact-search-bar {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    animation: none;
+    gap: 8px;
+  }
+
+  .artifact-map .route-search-field {
+    height: 34px;
+    padding: 0 11px;
+    border: 0;
+    background: var(--sidebar);
+  }
+
+  .artifact-map .route-search-field:focus-within {
+    background: var(--paper);
+    box-shadow: 0 0 0 1.5px var(--orange);
+  }
+
+  .artifact-map .route-swap-btn {
+    border: 0;
+    background: var(--sidebar);
+    height: 34px;
+    width: 32px;
+  }
+
+  .artifact-map .artifact-pick-bar {
+    flex: 0 0 auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .artifact-map .artifact-pick-hint {
+    display: none;
+  }
+
+  .artifact-map .map-pick-floating-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 600;
+    padding: 7px 15px;
+    border-radius: 999px;
+    background: rgba(24, 24, 24, 0.88);
+    color: #fff;
+    font-size: 12px;
+    pointer-events: none;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+  }
+
+  /* Full-bleed edge-to-edge map + floating right overlay widget */
+  .artifact-map .artifact-map-workspace {
+    position: relative;
+    display: block;
+    padding: 0;
+  }
+
+  .artifact-map .artifact-map-card {
+    width: 100%;
+    height: 100%;
+  }
+
+  .artifact-map .artifact-map-workspace:not(.side-collapsed) .map-controls {
+    right: 332px;
+    transition: right 0.2s ease;
+  }
+
+  .artifact-map .artifact-map-workspace.side-collapsed .map-controls {
+    transition: right 0.2s ease;
+  }
+
+  .artifact-map .artifact-map-workspace.side-collapsed .artifact-side-column {
+    display: none;
+  }
+
+  .artifact-map .side-panel-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .artifact-map .artifact-side-column {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    bottom: 14px;
+    width: 304px;
+    z-index: 1020;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border: 0;
+    border-radius: 16px;
+    background: var(--paper);
+    box-shadow:
+      0 10px 30px rgba(0, 0, 0, 0.11),
+      0 2px 8px rgba(0, 0, 0, 0.05);
+    overflow: hidden;
+  }
+
+  /* Color-separated header (#fff) vs route list (#f8f8f7); hairline rows with no card boxes or accent border */
+  .artifact-map .artifact-side-column .steps-sheet-header {
+    padding: 16px 18px 14px;
+    border-bottom: 0;
+    background: var(--paper);
+  }
+
+  .artifact-map .artifact-side-column .shortcut-highlight-banner {
+    padding: 9px 18px;
+    border: 0;
+  }
+
+  .artifact-map .artifact-side-column .steps-list {
+    flex: 1 1 auto;
+    max-height: none;
+    overflow-y: auto;
+    padding: 4px 0 12px;
+    background: var(--sidebar);
+  }
+
+  .artifact-map .artifact-side-column .step-row {
+    padding: 12px 18px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-left: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .artifact-map .artifact-side-column .steps-list li:last-child .step-row {
+    border-bottom: 0;
+  }
+
+  .artifact-map .artifact-side-column .step-row:hover {
+    background: #f0f0ee;
+  }
+
+  .artifact-map .artifact-side-column .step-row-active {
+    border-left: 0;
+    background: var(--orange-soft);
+  }
+
+  .artifact-map .artifact-side-column .building-summary {
+    border-top: 0;
+    height: 100%;
+    overflow-y: auto;
+    padding: 18px 18px 20px;
+  }
+
+  .artifact-map .artifact-compact-bottom {
+    display: none;
   }
 }

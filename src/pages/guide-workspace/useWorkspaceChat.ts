@@ -70,6 +70,9 @@ export function useWorkspaceChat({
   const setActiveSection = useWorkspaceUiStore((s) => s.setActiveSection);
   const setArtifact = useWorkspaceUiStore((s) => s.setArtifact);
   const setIsStepsSheetOpen = useWorkspaceUiStore((s) => s.setIsStepsSheetOpen);
+  const setIsDesktopChatCollapsed = useWorkspaceUiStore(
+    (s) => s.setIsDesktopChatCollapsed
+  );
   const setArtifactTitle = useWorkspaceUiStore((s) => s.setArtifactTitle);
   const setArtifactError = useWorkspaceUiStore((s) => s.setArtifactError);
   const registerArtifact = useWorkspaceUiStore((s) => s.registerArtifact);
@@ -159,6 +162,8 @@ export function useWorkspaceChat({
     }
 
     setIsStepsSheetOpen(false);
+    // 사이드바에서 지도/건물 아이콘을 직접 눌러 진입하면 PC에서는 지도에 집중할 수 있게 대화창을 접는다
+    setIsDesktopChatCollapsed(true);
     if (section === 'saved') {
       setArtifactTitle(
         mapNav.selectedBuilding
@@ -181,6 +186,7 @@ export function useWorkspaceChat({
     setIsLoading(false);
     setIsLoadingConversation(true);
     setActiveSection('chat');
+    setIsDesktopChatCollapsed(false);
     try {
       const detail = await fetchConversationDetail(convId);
       if (sessionVer !== chatSessionVersionRef.current) return;

@@ -57,9 +57,15 @@ export const GuideWorkspacePage: React.FC = () => {
   const activeCards = useWorkspaceUiStore((s) => s.activeCards);
   const activeCardsTitle = useWorkspaceUiStore((s) => s.activeCardsTitle);
   const isLogoutConfirmOpen = useWorkspaceUiStore((s) => s.isLogoutConfirmOpen);
+  const isDesktopChatCollapsed = useWorkspaceUiStore(
+    (s) => s.isDesktopChatCollapsed
+  );
   const setMobileMenuOpen = useWorkspaceUiStore((s) => s.setMobileMenuOpen);
   const setIsLogoutConfirmOpen = useWorkspaceUiStore(
     (s) => s.setIsLogoutConfirmOpen
+  );
+  const toggleDesktopChatCollapsed = useWorkspaceUiStore(
+    (s) => s.toggleDesktopChatCollapsed
   );
   const closeWorkspaceArtifact = useWorkspaceUiStore((s) => s.closeArtifact);
   const resetWorkspaceUi = useWorkspaceUiStore((s) => s.resetWorkspaceUi);
@@ -133,8 +139,16 @@ export const GuideWorkspacePage: React.FC = () => {
     if (found) mapNav.handleOpenArtifact(found);
   };
 
+  const appShellClassName = [
+    'app-shell',
+    artifact ? 'artifact-open' : '',
+    artifact && isDesktopChatCollapsed ? 'chat-collapsed' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <div className={artifact ? 'app-shell artifact-open' : 'app-shell'}>
+    <div className={appShellClassName}>
       <div className={artifact ? 'desktop-sidebar collapsed' : 'desktop-sidebar'}>
         <NavSidebar
           active={activeSection}
@@ -266,6 +280,8 @@ export const GuideWorkspacePage: React.FC = () => {
                   selectedBuilding={mapNav.selectedBuilding}
                   hasServerError={mapNav.hasServerError}
                   displayedArtifactError={mapNav.displayedArtifactError}
+                  isChatCollapsed={isDesktopChatCollapsed}
+                  onToggleChatCollapsed={toggleDesktopChatCollapsed}
                   onClose={requestClose}
                   onCloseBuildingDetail={mapNav.handleCloseBuildingDetail}
                   onSelectFrom={(place) =>
@@ -295,6 +311,8 @@ export const GuideWorkspacePage: React.FC = () => {
                     chat.isLoadingConversation ||
                     chat.isDeletingActiveConversation
                   }
+                  isChatCollapsed={isDesktopChatCollapsed}
+                  onToggleChatCollapsed={toggleDesktopChatCollapsed}
                   onClose={requestClose}
                   onSelectPrompt={(prompt) =>
                     void chat.handleSendMessage(prompt)
@@ -307,6 +325,8 @@ export const GuideWorkspacePage: React.FC = () => {
                   isAuthenticated={auth.currentUser !== null}
                   authLoading={auth.authLoading}
                   buildings={mapNav.buildings}
+                  isChatCollapsed={isDesktopChatCollapsed}
+                  onToggleChatCollapsed={toggleDesktopChatCollapsed}
                   onSignIn={() => void auth.handleSignIn()}
                   onClose={requestClose}
                   onOpenRouteOnMap={mapNav.handleOpenNextCourseRoute}

@@ -428,6 +428,16 @@ export function useMapNavigation({
   };
 
   const handleSelectBuildingOnMap = async (buildingId: number) => {
+    if (mapPickTarget) {
+      const target = mapPickTarget;
+      const building = buildings.find((b) => b.id === buildingId);
+      setMapPickTarget(null);
+      if (building) {
+        await handleSetBuildingAsEndpoint(building.id, building.name, target);
+      }
+      return;
+    }
+
     const reqId = ++requestIdRef.current;
     setIsRouteLoading(false);
     try {

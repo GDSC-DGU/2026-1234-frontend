@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { clampMapPixel, isNearPoint, toLatLng } from './map2dGeometry';
+import {
+  clampMapPixel,
+  isNearPoint,
+  splitPolylineAtPoint,
+  toLatLng,
+} from './map2dGeometry';
 
 describe('map2dGeometry', () => {
   it('toLatLng는 픽셀 좌표 (x, y)를 Leaflet [y, x] 튜플로 변환한다', () => {
@@ -19,5 +24,35 @@ describe('map2dGeometry', () => {
     expect(
       clampMapPixel({ lat: -20, lng: 4500 }, { width: 3000, height: 5333 })
     ).toEqual({ x: 3000, y: 0 });
+  });
+
+  it('splitPolylineAtPoint는 현재 단계 좌표를 기준으로 온 길과 가야할 길을 분리한다', () => {
+    const line = [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 100, y: 100 },
+    ];
+
+    expect(splitPolylineAtPoint(line, { x: 0, y: 0 })).toEqual({
+      passed: [],
+      remaining: line,
+    });
+
+    expect(splitPolylineAtPoint(line, { x: 100, y: 100 })).toEqual({
+      passed: line,
+      remaining: [],
+    });
+
+    expect(splitPolylineAtPoint(line, { x: 50, y: 0 })).toEqual({
+      passed: [
+        { x: 0, y: 0 },
+        { x: 50, y: 0 },
+      ],
+      remaining: [
+        { x: 50, y: 0 },
+        { x: 100, y: 0 },
+        { x: 100, y: 100 },
+      ],
+    });
   });
 });

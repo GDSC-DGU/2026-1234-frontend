@@ -132,4 +132,26 @@ describe('useWorkspaceUiStore', () => {
     expect(useWorkspaceUiStore.getState().isLogoutConfirmOpen).toBe(false);
     expect(useWorkspaceUiStore.getState().artifactHistory).toEqual([]);
   });
+
+  it('데스크톱 대화창 접기 상태를 토글하고 아티팩트 종료 시 자동 복원한다', () => {
+    useWorkspaceUiStore.getState().openRouteArtifact({
+      title: '후문 → 상록원',
+      artifactId: 'route-2',
+    });
+    expect(useWorkspaceUiStore.getState().isDesktopChatCollapsed).toBe(false);
+
+    useWorkspaceUiStore.getState().toggleDesktopChatCollapsed();
+    expect(useWorkspaceUiStore.getState().isDesktopChatCollapsed).toBe(true);
+
+    // 아티팩트를 닫으면 대화창 접힘 상태도 자동 해제된다
+    useWorkspaceUiStore.getState().closeArtifact();
+    expect(useWorkspaceUiStore.getState().isDesktopChatCollapsed).toBe(false);
+
+    useWorkspaceUiStore.getState().openTimetableArtifact();
+    useWorkspaceUiStore.getState().setIsDesktopChatCollapsed(true);
+    useWorkspaceUiStore.getState().clearActiveArtifactView({
+      closeArtifactPanel: true,
+    });
+    expect(useWorkspaceUiStore.getState().isDesktopChatCollapsed).toBe(false);
+  });
 });

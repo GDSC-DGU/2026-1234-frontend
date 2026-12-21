@@ -22,7 +22,8 @@ export type IconName =
   | 'external'
   | 'calendar'
   | 'edit'
-  | 'paste';
+  | 'paste'
+  | 'panelLeft';
 
 interface IconProps {
   name: IconName;
@@ -136,6 +137,12 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
       <rect x="8" y="2" width="8" height="4" rx="1" />
       <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
       <path d="M9 12h6M9 16h4" />
+    </>
+  ),
+  panelLeft: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
     </>
   ),
 };

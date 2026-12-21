@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   formatDurationText,
   formatFloorLabel,
@@ -27,6 +27,8 @@ interface MapArtifactPanelProps {
   selectedBuilding: BuildingDetailResponse | null;
   hasServerError: boolean;
   displayedArtifactError: string | null;
+  isChatCollapsed?: boolean;
+  onToggleChatCollapsed?: () => void;
   onClose: () => void;
   onCloseBuildingDetail: () => void;
   onSelectFrom: (place: PlaceSummary) => void;
@@ -51,6 +53,8 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
   selectedBuilding,
   hasServerError,
   displayedArtifactError,
+  isChatCollapsed = false,
+  onToggleChatCollapsed,
   onClose,
   onCloseBuildingDetail,
   onSelectFrom,
@@ -79,6 +83,18 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
   const toggleSearchOpen = useWorkspaceUiStore((s) => s.toggleSearchOpen);
 
   const swipeStartXRef = useRef<number | null>(null);
+  const [isSidePanelCollapsed, setIsSidePanelCollapsed] = useState(false);
+
+  const hasSideContent = Boolean(
+    selectedBuilding || (routeResult && fromPlace && toPlace)
+  );
+
+  // 새 경로가 뜨거나 건물을 새로 선택하면 접혀 있던 우측 안내 패널을 자동으로 연다
+  useEffect(() => {
+    if (selectedBuilding || routeResult) {
+      setIsSidePanelCollapsed(false);
+    }
+  }, [selectedBuilding, routeResult]);
 
   const totalSteps = routeResult?.steps.length ?? 0;
   const safeStepIndex =
@@ -96,13 +112,37 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
   };
 
   return (
-    <aside className="artifact" aria-label="캠퍼스 지도 및 길안내 아티팩트">
+    <aside
+      className="artifact artifact-map"
+      aria-label="캠퍼스 지도 및 길안내 아티팩트"
+    >
       <header className="artifact-header">
-        <div className="artifact-header-title">
-          {artifactSubtitle && (
-            <span className="artifact-header-subtitle">{artifactSubtitle}</span>
+        <div className="artifact-header-lead">
+          {onToggleChatCollapsed && (
+            <button
+              type="button"
+              className={
+                isChatCollapsed
+                  ? 'desktop-chat-toggle collapsed'
+                  : 'desktop-chat-toggle'
+              }
+              onClick={onToggleChatCollapsed}
+              aria-pressed={isChatCollapsed}
+              aria-label={isChatCollapsed ? '대화창 펼치기' : '대화창 접기'}
+              title={isChatCollapsed ? '대화창 펼치기' : '대화창 접기'}
+            >
+              <Icon name="panelLeft" size={16} />
+              {isChatCollapsed && <span>대화 열기</span>}
+            </button>
           )}
-          <h2>{artifactTitle}</h2>
+          <div className="artifact-header-title">
+            {artifactSubtitle && (
+              <span className="artifact-header-subtitle">
+                {artifactSubtitle}
+              </span>
+            )}
+            <h2>{artifactTitle}</h2>
+          </div>
         </div>
 
         <div className="artifact-header-actions">
@@ -132,224 +172,307 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
         </div>
       </header>
 
-      {isSearchOpen && (
-        <ArtifactRouteSearchBar
-          fromPlace={fromPlace}
-          toPlace={toPlace}
-          onSelectFrom={onSelectFrom}
-          onSelectTo={onSelectTo}
-          onSwapPlaces={onSwapPlaces}
-        />
-      )}
-
-      <div className="artifact-pick-bar">
-        <span>
-          {mapPickTarget
-            ? `지도를 클릭하면 ${
-                mapPickTarget === 'FROM' ? '출발지' : '도착지'
-              }가 지정됩니다.`
-            : '지도에서 건물을 누르거나 출발·도착을 찍어보세요.'}
-        </span>
-        <div className="artifact-pick-buttons">
-          <button
-            type="button"
+      <div className="artifact-map-stage">
+        <div className="artifact-top-controls">
+          <div
             className={
-              mapPickTarget === 'FROM' ? 'pick-pill active' : 'pick-pill'
+              isSearchOpen
+                ? 'artifact-search-slot is-open'
+                : 'artifact-search-slot'
             }
-            onClick={() => toggleMapPickTarget('FROM')}
           >
-            출발 찍기
-          </button>
-          <button
-            type="button"
-            className={mapPickTarget === 'TO' ? 'pick-pill active' : 'pick-pill'}
-            onClick={() => toggleMapPickTarget('TO')}
-          >
-            도착 찍기
-          </button>
-        </div>
-      </div>
-
-      {(hasServerError || displayedArtifactError) && (
-        <div className="artifact-error-banner" role="alert">
-          <div className="artifact-error-copy">
-            <strong>
-              {displayedArtifactError || '실서버(/api/v1)에 연결할 수 없습니다.'}
-            </strong>
-            {hasServerError && !useMock && (
-              <span>
-                서버 연결 상태를 확인하거나 Mock 데이터로 미리 볼 수 있어요.
-              </span>
-            )}
+            <ArtifactRouteSearchBar
+              fromPlace={fromPlace}
+              toPlace={toPlace}
+              onSelectFrom={onSelectFrom}
+              onSelectTo={onSelectTo}
+              onSwapPlaces={onSwapPlaces}
+            />
           </div>
-          {hasServerError && (
-            <div className="artifact-error-actions">
+
+          <div className="artifact-pick-bar">
+            <span className="artifact-pick-hint">
+              {mapPickTarget
+                ? `지도를 클릭하면 ${
+                    mapPickTarget === 'FROM' ? '출발지' : '도착지'
+                  }가 지정됩니다.`
+                : '지도에서 건물을 누르거나 출발·도착을 찍어보세요.'}
+            </span>
+            <div className="artifact-pick-buttons">
               <button
                 type="button"
-                className="retry-btn"
-                onClick={onRetryConnection}
+                className={
+                  mapPickTarget === 'FROM' ? 'pick-pill active' : 'pick-pill'
+                }
+                onClick={() => toggleMapPickTarget('FROM')}
               >
-                다시 연결
+                출발 찍기
               </button>
-              {!useMock && (
+              <button
+                type="button"
+                className={
+                  mapPickTarget === 'TO' ? 'pick-pill active' : 'pick-pill'
+                }
+                onClick={() => toggleMapPickTarget('TO')}
+              >
+                도착 찍기
+              </button>
+              {hasSideContent && (
                 <button
                   type="button"
-                  className="fallback-mock-btn"
-                  onClick={onFallbackToMock}
+                  className={
+                    isSidePanelCollapsed
+                      ? 'pick-pill side-panel-toggle-btn active'
+                      : 'pick-pill side-panel-toggle-btn'
+                  }
+                  onClick={() => setIsSidePanelCollapsed((prev) => !prev)}
+                  aria-expanded={!isSidePanelCollapsed}
                 >
-                  Mock 데이터로 보기
+                  {isSidePanelCollapsed
+                    ? selectedBuilding
+                      ? '건물 정보'
+                      : '경로 안내'
+                    : '안내 접기'}
                 </button>
               )}
             </div>
+          </div>
+        </div>
+
+        {(hasServerError || displayedArtifactError) && (
+          <div className="artifact-error-banner" role="alert">
+            <div className="artifact-error-copy">
+              <strong>
+                {displayedArtifactError ||
+                  '실서버(/api/v1)에 연결할 수 없습니다.'}
+              </strong>
+              {hasServerError && !useMock && (
+                <span>
+                  서버 연결 상태를 확인하거나 Mock 데이터로 미리 볼 수 있어요.
+                </span>
+              )}
+            </div>
+            {hasServerError && (
+              <div className="artifact-error-actions">
+                <button
+                  type="button"
+                  className="retry-btn"
+                  onClick={onRetryConnection}
+                >
+                  다시 연결
+                </button>
+                {!useMock && (
+                  <button
+                    type="button"
+                    className="fallback-mock-btn"
+                    onClick={onFallbackToMock}
+                  >
+                    Mock 데이터로 보기
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div
+          className={
+            !hasSideContent || isSidePanelCollapsed
+              ? 'artifact-map-workspace side-collapsed'
+              : 'artifact-map-workspace'
+          }
+        >
+          <section className="artifact-map-card" aria-label="캠퍼스 지도">
+            <div className="artifact-map-wrap">
+              {mapPickTarget && (
+                <div className="map-pick-floating-hint" role="status">
+                  지도를 클릭하면{' '}
+                  <strong>
+                    {mapPickTarget === 'FROM' ? '출발지' : '도착지'}
+                  </strong>
+                  가 지정됩니다
+                </div>
+              )}
+              <Map2DViewer
+                mapInfo={mapInfo}
+                buildings={buildings}
+                landmarks={landmarks}
+                fromPlace={fromPlace}
+                toPlace={toPlace}
+                routeResult={routeResult}
+                activeStepIndex={activeStepIndex}
+                mapPickTarget={mapPickTarget}
+                selectedBuildingId={selectedBuilding?.id ?? null}
+                onMapPixelClick={onMapPixelClick}
+                onSelectStep={(idx) => setActiveStepIndex(idx)}
+                onSelectBuilding={onSelectBuilding}
+              />
+            </div>
+          </section>
+
+          {hasSideContent && (
+            <section
+              className="artifact-side-column"
+              aria-label={selectedBuilding ? '건물 상세 정보' : '경로 단계 안내'}
+            >
+              {selectedBuilding ? (
+                <BuildingDetailPanel
+                  building={selectedBuilding}
+                  onClose={onCloseBuildingDetail}
+                  onSetAsFrom={(id, name) =>
+                    onSetBuildingAsEndpoint(id, name, 'FROM')
+                  }
+                  onSetAsTo={(id, name) =>
+                    onSetBuildingAsEndpoint(id, name, 'TO')
+                  }
+                />
+              ) : routeResult && fromPlace && toPlace ? (
+                <ArtifactStepsPanel
+                  routeResult={routeResult}
+                  activeStepIndex={safeStepIndex}
+                  onSelectStep={(idx) => setActiveStepIndex(idx)}
+                  onCloseSheet={() => setIsSidePanelCollapsed(true)}
+                />
+              ) : null}
+            </section>
           )}
         </div>
-      )}
 
-      <div className="artifact-map-wrap">
-        <Map2DViewer
-          mapInfo={mapInfo}
-          buildings={buildings}
-          landmarks={landmarks}
-          fromPlace={fromPlace}
-          toPlace={toPlace}
-          routeResult={routeResult}
-          activeStepIndex={activeStepIndex}
-          mapPickTarget={mapPickTarget}
-          selectedBuildingId={selectedBuilding?.id ?? null}
-          onMapPixelClick={onMapPixelClick}
-          onSelectStep={(idx) => setActiveStepIndex(idx)}
-          onSelectBuilding={onSelectBuilding}
-        />
-      </div>
-
-      {selectedBuilding ? (
-        <BuildingDetailPanel
-          building={selectedBuilding}
-          onClose={onCloseBuildingDetail}
-          onSetAsFrom={(id, name) => onSetBuildingAsEndpoint(id, name, 'FROM')}
-          onSetAsTo={(id, name) => onSetBuildingAsEndpoint(id, name, 'TO')}
-        />
-      ) : routeResult && fromPlace && toPlace ? (
-        isStepsSheetOpen ? (
-          <div className="route-steps-sheet">
-            <ArtifactStepsPanel
-              routeResult={routeResult}
-              activeStepIndex={safeStepIndex}
-              onSelectStep={(idx) => setActiveStepIndex(idx)}
-              onCloseSheet={() => setIsStepsSheetOpen(false)}
+        <div className="artifact-compact-bottom">
+          {selectedBuilding ? (
+            <BuildingDetailPanel
+              building={selectedBuilding}
+              onClose={onCloseBuildingDetail}
+              onSetAsFrom={(id, name) =>
+                onSetBuildingAsEndpoint(id, name, 'FROM')
+              }
+              onSetAsTo={(id, name) => onSetBuildingAsEndpoint(id, name, 'TO')}
             />
-          </div>
-        ) : (
-          <div className="route-summary">
-            <div
-              className="route-step-carousel"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowLeft') moveActiveStep(safeStepIndex - 1);
-                if (e.key === 'ArrowRight') moveActiveStep(safeStepIndex + 1);
-              }}
-              onPointerDown={(e) => {
-                swipeStartXRef.current = e.clientX;
-              }}
-              onPointerUp={(e) => {
-                if (swipeStartXRef.current === null) return;
-                const delta = e.clientX - swipeStartXRef.current;
-                swipeStartXRef.current = null;
-                if (Math.abs(delta) < 36) return;
-                moveActiveStep(
-                  delta < 0 ? safeStepIndex + 1 : safeStepIndex - 1
-                );
-              }}
-              onPointerCancel={() => {
-                swipeStartXRef.current = null;
-              }}
-            >
-              <button
-                type="button"
-                className="carousel-arrow-btn carousel-arrow-btn-prev"
-                disabled={safeStepIndex <= 0}
-                onClick={() => moveActiveStep(safeStepIndex - 1)}
-                aria-label="이전 이동 단계"
-              >
-                <Icon name="arrow" size={19} strokeWidth={2.5} />
-              </button>
-
-              <div className="route-title route-step-card-body">
-                <span className="route-number">
-                  {String(safeStepIndex + 1).padStart(2, '0')}
-                </span>
-                <div>
-                  <strong>
-                    {activeStep
-                      ? activeStep.text
-                      : `${fromPlace.name}에서 ${toPlace.name}까지`}
-                  </strong>
-                  <p>
-                    {activeStep
-                      ? `${formatStepActionLabel(
-                          activeStep.action
-                        )} · ${formatFloorLabel(activeStep.floor)}${
-                          activeStep.seconds
-                            ? ` · ${formatDurationText(activeStep.seconds)}`
-                            : ''
-                        } · ${safeStepIndex + 1}/${totalSteps}`
-                      : mode === 'EASIEST'
-                      ? '칼로리가 적게 드는 편한 경로'
-                      : '가장 빠른 추천 경로'}
-                  </p>
-                </div>
+          ) : routeResult && fromPlace && toPlace ? (
+            isStepsSheetOpen ? (
+              <div className="route-steps-sheet">
+                <ArtifactStepsPanel
+                  routeResult={routeResult}
+                  activeStepIndex={safeStepIndex}
+                  onSelectStep={(idx) => setActiveStepIndex(idx)}
+                  onCloseSheet={() => setIsStepsSheetOpen(false)}
+                />
               </div>
+            ) : (
+              <div className="route-summary">
+                <div
+                  className="route-step-carousel"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowLeft')
+                      moveActiveStep(safeStepIndex - 1);
+                    if (e.key === 'ArrowRight')
+                      moveActiveStep(safeStepIndex + 1);
+                  }}
+                  onPointerDown={(e) => {
+                    swipeStartXRef.current = e.clientX;
+                  }}
+                  onPointerUp={(e) => {
+                    if (swipeStartXRef.current === null) return;
+                    const delta = e.clientX - swipeStartXRef.current;
+                    swipeStartXRef.current = null;
+                    if (Math.abs(delta) < 36) return;
+                    moveActiveStep(
+                      delta < 0 ? safeStepIndex + 1 : safeStepIndex - 1
+                    );
+                  }}
+                  onPointerCancel={() => {
+                    swipeStartXRef.current = null;
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="carousel-arrow-btn carousel-arrow-btn-prev"
+                    disabled={safeStepIndex <= 0}
+                    onClick={() => moveActiveStep(safeStepIndex - 1)}
+                    aria-label="이전 이동 단계"
+                  >
+                    <Icon name="arrow" size={19} strokeWidth={2.5} />
+                  </button>
 
-              <button
-                type="button"
-                className="carousel-arrow-btn"
-                disabled={safeStepIndex >= totalSteps - 1}
-                onClick={() => moveActiveStep(safeStepIndex + 1)}
-                aria-label="다음 이동 단계"
-              >
-                <Icon name="arrow" size={19} strokeWidth={2.5} />
-              </button>
+                  <div className="route-title route-step-card-body">
+                    <span className="route-number">
+                      {String(safeStepIndex + 1).padStart(2, '0')}
+                    </span>
+                    <div>
+                      <strong>
+                        {activeStep
+                          ? activeStep.text
+                          : `${fromPlace.name}에서 ${toPlace.name}까지`}
+                      </strong>
+                      <p>
+                        {activeStep
+                          ? `${formatStepActionLabel(
+                              activeStep.action
+                            )} · ${formatFloorLabel(activeStep.floor)}${
+                              activeStep.seconds
+                                ? ` · ${formatDurationText(activeStep.seconds)}`
+                                : ''
+                            } · ${safeStepIndex + 1}/${totalSteps}`
+                          : mode === 'EASIEST'
+                          ? '칼로리가 적게 드는 편한 경로'
+                          : '가장 빠른 추천 경로'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="carousel-arrow-btn"
+                    disabled={safeStepIndex >= totalSteps - 1}
+                    onClick={() => moveActiveStep(safeStepIndex + 1)}
+                    aria-label="다음 이동 단계"
+                  >
+                    <Icon name="arrow" size={19} strokeWidth={2.5} />
+                  </button>
+                </div>
+
+                <div className="route-meta">
+                  <span>
+                    <Icon name="walk" size={17} />{' '}
+                    {routeResult.summary.totalKcal} kcal
+                  </span>
+                  <span>
+                    <Icon name="clock" size={17} />{' '}
+                    {formatDurationText(routeResult.summary.totalSeconds)}
+                  </span>
+                  <span>
+                    {routeResult.summary.usesShortcut &&
+                    routeResult.summary.savedSeconds
+                      ? `★ ${formatDurationText(
+                          routeResult.summary.savedSeconds
+                        )} 단축`
+                      : routeResult.summary.floorChanges > 0
+                      ? `실내 이동 ${routeResult.summary.floorChanges}회`
+                      : '실외 이동'}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={() => setIsStepsSheetOpen(true)}
+                  aria-expanded="false"
+                >
+                  단계별 안내 보기 ({totalSteps}단계) ▴
+                </button>
+              </div>
+            )
+          ) : (
+            <div className="route-summary route-summary-idle">
+              <p>
+                지도 위 건물을 선택해 상세 정보를 확인하거나, 대화창에 출발·도착지를
+                입력해 경로를 띄워보세요.
+              </p>
             </div>
-
-            <div className="route-meta">
-              <span>
-                <Icon name="walk" size={17} /> {routeResult.summary.totalKcal}{' '}
-                kcal
-              </span>
-              <span>
-                <Icon name="clock" size={17} />{' '}
-                {formatDurationText(routeResult.summary.totalSeconds)}
-              </span>
-              <span>
-                {routeResult.summary.usesShortcut &&
-                routeResult.summary.savedSeconds
-                  ? `★ ${formatDurationText(
-                      routeResult.summary.savedSeconds
-                    )} 단축`
-                  : routeResult.summary.floorChanges > 0
-                  ? `실내 이동 ${routeResult.summary.floorChanges}회`
-                  : '실외 이동'}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              className="primary-button"
-              onClick={() => setIsStepsSheetOpen(true)}
-              aria-expanded="false"
-            >
-              단계별 안내 보기 ({totalSteps}단계) ▴
-            </button>
-          </div>
-        )
-      ) : (
-        <div className="route-summary route-summary-idle">
-          <p>
-            지도 위 건물을 선택해 상세 정보를 확인하거나, 대화창에 출발·도착지를
-            입력해 경로를 띄워보세요.
-          </p>
+          )}
         </div>
-      )}
+      </div>
     </aside>
   );
 };

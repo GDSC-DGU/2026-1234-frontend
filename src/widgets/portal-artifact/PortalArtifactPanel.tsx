@@ -22,6 +22,8 @@ interface PortalArtifactPanelProps {
   cards?: ChatCard[];
   title?: string;
   disabled?: boolean;
+  isChatCollapsed?: boolean;
+  onToggleChatCollapsed?: () => void;
   onClose: () => void;
   onSelectPrompt: (prompt: string) => void;
 }
@@ -362,6 +364,8 @@ export const PortalArtifactPanel: React.FC<PortalArtifactPanelProps> = ({
   cards,
   title,
   disabled = false,
+  isChatCollapsed = false,
+  onToggleChatCollapsed,
   onClose,
   onSelectPrompt,
 }) => {
@@ -371,8 +375,27 @@ export const PortalArtifactPanel: React.FC<PortalArtifactPanelProps> = ({
   return (
     <aside className="artifact notice-artifact" aria-label={heading}>
       <header className="artifact-header">
-        <div>
-          <h2>{heading}</h2>
+        <div className="artifact-header-lead">
+          {onToggleChatCollapsed && (
+            <button
+              type="button"
+              className={
+                isChatCollapsed
+                  ? 'desktop-chat-toggle collapsed'
+                  : 'desktop-chat-toggle'
+              }
+              onClick={onToggleChatCollapsed}
+              aria-pressed={isChatCollapsed}
+              aria-label={isChatCollapsed ? '대화창 펼치기' : '대화창 접기'}
+              title={isChatCollapsed ? '대화창 펼치기' : '대화창 접기'}
+            >
+              <Icon name="panelLeft" size={16} />
+              {isChatCollapsed && <span>대화 열기</span>}
+            </button>
+          )}
+          <div>
+            <h2>{heading}</h2>
+          </div>
         </div>
         <button
           type="button"

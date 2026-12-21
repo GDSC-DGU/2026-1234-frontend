@@ -13,6 +13,7 @@ interface WorkspaceUiState {
   artifact: ArtifactKind;
   isStepsSheetOpen: boolean;
   isSearchOpen: boolean;
+  isDesktopChatCollapsed: boolean;
   artifactTitle: string;
   artifactSubtitle: string | null;
   activeArtifactId: string | null;
@@ -28,6 +29,8 @@ interface WorkspaceUiState {
   setIsStepsSheetOpen: (open: boolean) => void;
   setIsSearchOpen: (open: boolean) => void;
   toggleSearchOpen: () => void;
+  setIsDesktopChatCollapsed: (collapsed: boolean) => void;
+  toggleDesktopChatCollapsed: () => void;
   setArtifactTitle: (title: string) => void;
   setArtifactSubtitle: (subtitle: string | null) => void;
   setActiveArtifactId: (id: string | null) => void;
@@ -64,6 +67,7 @@ const INITIAL_WORKSPACE_UI = {
   artifact: null as ArtifactKind,
   isStepsSheetOpen: false,
   isSearchOpen: false,
+  isDesktopChatCollapsed: false,
   artifactTitle: DEFAULT_ARTIFACT_TITLE,
   artifactSubtitle: null as string | null,
   activeArtifactId: null as string | null,
@@ -79,11 +83,21 @@ export const useWorkspaceUiStore = create<WorkspaceUiState>((set) => ({
   ...INITIAL_WORKSPACE_UI,
 
   setActiveSection: (activeSection) => set({ activeSection }),
-  setArtifact: (artifact) => set({ artifact }),
+  setArtifact: (artifact) =>
+    set((state) => ({
+      artifact,
+      isDesktopChatCollapsed: artifact === null ? false : state.isDesktopChatCollapsed,
+    })),
   setIsStepsSheetOpen: (isStepsSheetOpen) => set({ isStepsSheetOpen }),
   setIsSearchOpen: (isSearchOpen) => set({ isSearchOpen }),
   toggleSearchOpen: () =>
     set((state) => ({ isSearchOpen: !state.isSearchOpen })),
+  setIsDesktopChatCollapsed: (isDesktopChatCollapsed) =>
+    set({ isDesktopChatCollapsed }),
+  toggleDesktopChatCollapsed: () =>
+    set((state) => ({
+      isDesktopChatCollapsed: !state.isDesktopChatCollapsed,
+    })),
   setArtifactTitle: (artifactTitle) => set({ artifactTitle }),
   setArtifactSubtitle: (artifactSubtitle) => set({ artifactSubtitle }),
   setActiveArtifactId: (activeArtifactId) => set({ activeArtifactId }),
@@ -154,6 +168,7 @@ export const useWorkspaceUiStore = create<WorkspaceUiState>((set) => ({
       artifact: null,
       artifactSubtitle: null,
       isSearchOpen: false,
+      isDesktopChatCollapsed: false,
       activeSection: 'chat',
     }),
 
@@ -164,6 +179,9 @@ export const useWorkspaceUiStore = create<WorkspaceUiState>((set) => ({
       activeArtifactId: null,
       artifactSubtitle: null,
       isStepsSheetOpen: false,
+      isDesktopChatCollapsed: opts?.closeArtifactPanel
+        ? false
+        : state.isDesktopChatCollapsed,
       artifactTitle: opts?.title ?? state.artifactTitle,
       artifact: opts?.closeArtifactPanel ? null : state.artifact,
     })),

@@ -45,6 +45,8 @@ interface TimetablePanelProps {
   isAuthenticated: boolean;
   authLoading: boolean;
   buildings: BuildingSummary[];
+  isChatCollapsed?: boolean;
+  onToggleChatCollapsed?: () => void;
   onSignIn: () => void;
   onClose: () => void;
   onOpenRouteOnMap: (
@@ -57,6 +59,8 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
   isAuthenticated,
   authLoading,
   buildings,
+  isChatCollapsed = false,
+  onToggleChatCollapsed,
   onSignIn,
   onClose,
   onOpenRouteOnMap,
@@ -378,8 +382,27 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
   return (
     <aside className="artifact timetable-artifact" aria-label="내 시간표">
       <header className="artifact-header">
-        <div>
-          <h2>내 시간표</h2>
+        <div className="artifact-header-lead">
+          {onToggleChatCollapsed && (
+            <button
+              type="button"
+              className={
+                isChatCollapsed
+                  ? 'desktop-chat-toggle collapsed'
+                  : 'desktop-chat-toggle'
+              }
+              onClick={onToggleChatCollapsed}
+              aria-pressed={isChatCollapsed}
+              aria-label={isChatCollapsed ? '대화창 펼치기' : '대화창 접기'}
+              title={isChatCollapsed ? '대화창 펼치기' : '대화창 접기'}
+            >
+              <Icon name="panelLeft" size={16} />
+              {isChatCollapsed && <span>대화 열기</span>}
+            </button>
+          )}
+          <div>
+            <h2>내 시간표</h2>
+          </div>
         </div>
         <div className="artifact-header-actions">
           {isAuthenticated && (
