@@ -320,18 +320,10 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
     if (activeStep) {
       const center = toLatLng(activeStep.position);
       L.circleMarker(center, {
-        radius: 14,
-        color: '#eab308',
-        weight: 3,
-        fillColor: '#facc15',
-        fillOpacity: 0.28,
-        interactive: false,
-      }).addTo(group);
-      L.circleMarker(center, {
         radius: 5,
-        color: '#18181b',
+        color: '#ffffff',
         weight: 2,
-        fillColor: '#facc15',
+        fillColor: '#ef6c26',
         fillOpacity: 1,
         interactive: false,
       }).addTo(group);
@@ -472,7 +464,7 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
             `${mascot.name} 현재 위치 (${stepIndex + 1}단계)`,
             mascotPinVariant
           ),
-          'center'
+          mascotPinVariant === 'full' ? 'above' : 'center'
         ),
         title: `${mascot.name} · ${stepIndex + 1}단계 지점`,
         alt: `${mascot.name} 현재 위치`,

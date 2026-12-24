@@ -357,7 +357,7 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
                   {freshmanProgress}%
                 </span>
               </div>
-              <div className="relative mt-6 mb-2 h-2 w-full rounded-full bg-[#e6e6e3]">
+              <div className="relative mt-9 mb-2 h-2 w-full rounded-full bg-[#e6e6e3]">
                 <div
                   className="h-full rounded-full bg-orange transition-all duration-300"
                   style={{ width: `${freshmanProgress}%` }}
@@ -365,7 +365,7 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
                 <img
                   src={mascot.runSrc ?? mascot.src}
                   alt={mascot.name}
-                  className="pointer-events-none absolute -top-6 h-8 w-8 -translate-x-1/2 object-contain transition-all duration-300"
+                  className="pointer-events-none absolute -top-8 z-10 h-8 w-8 -translate-x-1/2 object-contain transition-all duration-300"
                   style={{
                     left: `${Math.min(94, Math.max(8, freshmanProgress))}%`,
                   }}

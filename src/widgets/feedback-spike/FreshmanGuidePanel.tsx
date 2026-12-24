@@ -217,13 +217,13 @@ export const FreshmanGuidePanel: React.FC<FreshmanGuidePanelProps> = ({
                   %)
                 </span>
               </div>
-              <div className="relative mt-9 mb-1 h-2.5 w-full rounded-full bg-[#e6e6e3]">
+              <div className="relative mt-11 mb-1 h-2.5 w-full rounded-full bg-[#e6e6e3]">
                 <div
                   className="h-full rounded-full bg-orange transition-all duration-300"
                   style={{ width: `${progressPercent}%` }}
                 />
                 <div
-                  className="pointer-events-none absolute -top-9 transition-all duration-300"
+                  className="pointer-events-none absolute -top-11 z-10 transition-all duration-300"
                   style={{
                     left: `${Math.min(94, Math.max(7, progressPercent))}%`,
                   }}
