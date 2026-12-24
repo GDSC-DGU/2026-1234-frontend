@@ -1,0 +1,233 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Point } from '../../shared/types/api';
+import {
+  type GeoCoords,
+  isInsideCampusMap,
+  type MapSize,
+  metersToMapPixels,
+  wgs84ToMapPixel,
+} from './campusCoords';
+
+export type UserLocationStatus =
+  | 'idle'
+  | 'locating'
+  | 'active'
+  | 'out_of_bounds'
+  | 'denied'
+  | 'unavailable'
+  | 'timeout'
+  | 'unsupported';
+
+export interface UserLocationState {
+  status: UserLocationStatus;
+  coords: GeoCoords | null;
+  pixelPosition: Point | null;
+  accuracyMeters: number | null;
+  accuracyPx: number | null;
+  isInsideCampus: boolean;
+  isWatching: boolean;
+  statusMessage: string | null;
+  panRequestSeq: number;
+  requestLocation: () => void;
+  stopLocation: () => void;
+}
+
+const GEOLOCATION_OPTIONS: PositionOptions = {
+  enableHighAccuracy: true,
+  timeout: 10000,
+  maximumAge: 5000,
+};
+
+function getErrorInfo(
+  code: number
+): { status: UserLocationStatus; message: string } {
+  switch (code) {
+    case 1:
+      return {
+        status: 'denied',
+        message: '위치 권한이 거부되었어요. 브라우저 설정에서 허용해 주세요.',
+      };
+    case 2:
+      return {
+        status: 'unavailable',
+        message: '현재 위치 정보를 확인할 수 없어요.',
+      };
+    case 3:
+      return {
+        status: 'timeout',
+        message: '위치 확인 시간이 초과되었어요. 다시 시도해 주세요.',
+      };
+    default:
+      return {
+        status: 'unavailable',
+        message: '현재 위치를 불러오지 못했어요.',
+      };
+  }
+}
+
+export function useUserLocation(mapSize: MapSize): UserLocationState {
+  const [rawStatus, setRawStatus] = useState<UserLocationStatus>('idle');
+  const [coords, setCoords] = useState<GeoCoords | null>(null);
+  const [accuracyMeters, setAccuracyMeters] = useState<number | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isWatching, setIsWatching] = useState<boolean>(false);
+  const [panRequestSeq, setPanRequestSeq] = useState<number>(0);
+
+  const watchIdRef = useRef<number | null>(null);
+  const shouldPanOnNextFixRef = useRef<boolean>(false);
+
+  const clearWatcher = useCallback(() => {
+    if (
+      watchIdRef.current !== null &&
+      typeof navigator !== 'undefined' &&
+      'geolocation' in navigator
+    ) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+    }
+    watchIdRef.current = null;
+    setIsWatching(false);
+  }, []);
+
+  const startWatching = useCallback(
+    (panOnFix: boolean) => {
+      if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+        setRawStatus('unsupported');
+        setErrorMessage('이 브라우저에서는 위치 확인을 지원하지 않아요.');
+        return;
+      }
+
+      if (watchIdRef.current !== null) {
+        if (panOnFix) {
+          setPanRequestSeq((seq) => seq + 1);
+        }
+        return;
+      }
+
+      shouldPanOnNextFixRef.current = panOnFix;
+      setRawStatus('locating');
+      setErrorMessage(null);
+      setIsWatching(true);
+
+      watchIdRef.current = navigator.geolocation.watchPosition(
+        (pos) => {
+          setCoords({
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+          });
+          setAccuracyMeters(
+            Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null
+          );
+          setRawStatus('active');
+          setErrorMessage(null);
+          if (shouldPanOnNextFixRef.current) {
+            shouldPanOnNextFixRef.current = false;
+            setPanRequestSeq((seq) => seq + 1);
+          }
+        },
+        (err) => {
+          const info = getErrorInfo(err.code);
+          setRawStatus(info.status);
+          setErrorMessage(info.message);
+          shouldPanOnNextFixRef.current = false;
+          // 권한 거부 시에는 불필요한 감시를 중단한다.
+          if (err.code === 1) {
+            clearWatcher();
+          }
+        },
+        GEOLOCATION_OPTIONS
+      );
+    },
+    [clearWatcher]
+  );
+
+  const requestLocation = useCallback(() => {
+    startWatching(true);
+  }, [startWatching]);
+
+  const stopLocation = useCallback(() => {
+    clearWatcher();
+    shouldPanOnNextFixRef.current = false;
+    setCoords(null);
+    setAccuracyMeters(null);
+    setRawStatus('idle');
+    setErrorMessage(null);
+  }, [clearWatcher]);
+
+  // 이미 위치 권한이 허용된 브라우저에서는 팝업 없이 백그라운드 추적을 시작한다.
+  useEffect(() => {
+    let cancelled = false;
+    if (
+      typeof navigator !== 'undefined' &&
+      'permissions' in navigator &&
+      typeof navigator.permissions?.query === 'function'
+    ) {
+      navigator.permissions
+        .query({ name: 'geolocation' })
+        .then((perm) => {
+          if (!cancelled && perm.state === 'granted') {
+            startWatching(false);
+          }
+        })
+        .catch(() => {
+          // Permissions API 미지원 환경은 버튼 클릭 시 요청
+        });
+    }
+    return () => {
+      cancelled = true;
+      clearWatcher();
+    };
+  }, [startWatching, clearWatcher]);
+
+  const derived = useMemo(() => {
+    if (!coords) {
+      return {
+        pixelPosition: null as Point | null,
+        accuracyPx: null as number | null,
+        isInsideCampus: false,
+        status: rawStatus,
+        statusMessage:
+          rawStatus === 'locating'
+            ? '현재 위치를 확인하고 있어요...'
+            : errorMessage,
+      };
+    }
+
+    const pt = wgs84ToMapPixel(coords, mapSize);
+    const inside = isInsideCampusMap(pt, mapSize);
+
+    if (!inside) {
+      return {
+        pixelPosition: null as Point | null,
+        accuracyPx: null as number | null,
+        isInsideCampus: false,
+        status: 'out_of_bounds' as UserLocationStatus,
+        statusMessage: '현재 위치가 캠퍼스 지도 범위 밖이에요.',
+      };
+    }
+
+    return {
+      pixelPosition: pt,
+      accuracyPx:
+        accuracyMeters !== null
+          ? metersToMapPixels(accuracyMeters, mapSize)
+          : null,
+      isInsideCampus: true,
+      status: 'active' as UserLocationStatus,
+      statusMessage: null,
+    };
+  }, [coords, mapSize, rawStatus, errorMessage, accuracyMeters]);
+
+  return {
+    status: derived.status,
+    coords,
+    pixelPosition: derived.pixelPosition,
+    accuracyMeters,
+    accuracyPx: derived.accuracyPx,
+    isInsideCampus: derived.isInsideCampus,
+    isWatching,
+    statusMessage: derived.statusMessage,
+    panRequestSeq,
+    requestLocation,
+    stopLocation,
+  };
+}
