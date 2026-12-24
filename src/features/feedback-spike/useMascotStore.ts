@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 
 export type MascotId =
+  | 'paduck-nyang'
+  | 'paduck-sketch-1'
+  | 'paduck-sketch-2'
+  | 'paduck-sketch-face'
   | 'akobot'
   | 'gamduck'
   | 'akonyang'
@@ -14,9 +18,41 @@ export interface MascotMeta {
   name: string;
   subtitle: string;
   src: string;
+  faceSrc?: string;
+  guideSrc?: string;
+  runSrc?: string;
 }
 
 export const MASCOTS: MascotMeta[] = [
+  {
+    id: 'paduck-nyang',
+    name: '파덕냥',
+    subtitle: '캠퍼스 동국이 + 고라파덕 (12/23)',
+    src: '/spike/paduck-nyang.png',
+    faceSrc: '/spike/paduck-nyang-face.png',
+    guideSrc: '/spike/paduck-nyang-guide.png',
+    runSrc: '/spike/paduck-nyang-welcome.png',
+  },
+  {
+    id: 'paduck-sketch-1',
+    name: '파덕냥 손그림 ①',
+    subtitle: '고라파덕+냥이 손그림 ① (12/23)',
+    src: '/spike/paduck-nyang-sketch-1.png',
+    faceSrc: '/spike/paduck-nyang-sketch-face.png',
+  },
+  {
+    id: 'paduck-sketch-2',
+    name: '파덕냥 손그림 ②',
+    subtitle: '고라파덕+냥이 D 전신 손그림 ② (12/23)',
+    src: '/spike/paduck-nyang-sketch-2.png',
+    faceSrc: '/spike/paduck-nyang-sketch-face.png',
+  },
+  {
+    id: 'paduck-sketch-face',
+    name: '파덕냥 손그림 얼굴',
+    subtitle: '고라파덕+냥이 얼굴 손그림 (12/23)',
+    src: '/spike/paduck-nyang-sketch-face.png',
+  },
   {
     id: 'akobot',
     name: '아코봇 #1',
@@ -66,7 +102,7 @@ const STORAGE_KEY = 'akobot_spike_mascot_v1';
 const VALID_IDS = new Set<string>(MASCOTS.map((m) => m.id));
 
 function loadInitialMascot(): MascotId {
-  if (typeof window === 'undefined') return 'akobot';
+  if (typeof window === 'undefined') return 'paduck-nyang';
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw && VALID_IDS.has(raw)) {
@@ -75,7 +111,7 @@ function loadInitialMascot(): MascotId {
   } catch {
     // ignore
   }
-  return 'akobot';
+  return 'paduck-nyang';
 }
 
 function persistMascot(id: MascotId) {

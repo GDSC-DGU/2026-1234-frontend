@@ -7,6 +7,7 @@ import {
   getMascotMeta,
   useMascotStore,
 } from '../../features/feedback-spike/useMascotStore';
+import { MascotProfileSelector } from '../../features/feedback-spike/MascotProfileSelector';
 import { ChatLoadingIndicator } from './ChatLoadingIndicator';
 import { ChatMarkdown } from './ChatMarkdown';
 import { ComposerMetaBar } from './ComposerMetaBar';
@@ -206,22 +207,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           </div>
         )}
         <div className="empty-content">
-          <button
-            type="button"
-            className="spike-welcome-mascot-btn"
-            onClick={cycleMascot}
-            title="클릭해서 손그림 캐릭터 바꾸기"
-            aria-label={`현재 캐릭터 ${mascot.name}, 클릭해서 다음 캐릭터로 전환`}
-          >
-            <img
-              src={mascot.src}
-              alt={mascot.name}
-              className="spike-welcome-mascot-img"
-            />
-            <span className="spike-welcome-mascot-label">
-              {mascot.name} · 클릭해서 바꾸기
-            </span>
-          </button>
+          <MascotProfileSelector />
           <h1>
             캠퍼스에서 무엇을
             <br />
