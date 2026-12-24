@@ -276,15 +276,17 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
                         onClick={() => item.prompt && onSendMessage(item.prompt)}
                         className="flex w-full items-center justify-between gap-2 rounded-xl border-0 bg-paper px-3 py-2 text-left transition-colors hover:bg-orange-soft"
                       >
-                        <div className="min-w-0">
-                          <span className="mr-1.5 rounded bg-orange-soft px-1.5 py-0.5 text-[10px] font-semibold text-orange">
+                        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                          <span className="shrink-0 rounded bg-orange-soft px-1.5 py-0.5 text-[10px] font-semibold text-orange">
                             {SAVED_CATEGORY_LABELS[item.category]}
                           </span>
-                          <span className="truncate text-xs font-semibold text-ink">
+                          <span className="min-w-0 flex-1 truncate text-xs font-semibold text-ink">
                             {item.title}
                           </span>
                         </div>
-                        <Icon name="arrow" size={13} />
+                        <span className="shrink-0 text-muted">
+                          <Icon name="arrow" size={13} />
+                        </span>
                       </button>
                     </li>
                   ))}

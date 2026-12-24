@@ -91,7 +91,7 @@ export const ChatLoadingIndicator: React.FC<ChatLoadingIndicatorProps> = ({
         onClick={cycleMascot}
         title={`${mascot.name} · 클릭해서 캐릭터 바꾸기`}
         aria-label={`캐릭터 ${mascot.name}, 클릭해서 바꾸기`}
-        className="akobot-avatar-pulse mt-0.5 grid h-[54px] w-[54px] shrink-0 place-items-center overflow-visible border-0 bg-transparent p-0 min-[761px]:h-[68px] min-[761px]:w-[68px]"
+        className="mt-0.5 grid h-[54px] w-[54px] shrink-0 place-items-center overflow-visible border-0 bg-transparent p-0 min-[761px]:h-[68px] min-[761px]:w-[68px]"
       >
         <img
           src={mascot.src}
