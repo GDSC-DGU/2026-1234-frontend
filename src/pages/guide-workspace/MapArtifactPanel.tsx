@@ -103,6 +103,12 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
     }
   }, [selectedBuilding, routeResult]);
 
+  // 지도 패널을 처음 열 때 위치 권한을 자동 요청한다
+  const { ensureLocationRequested } = userLocation;
+  useEffect(() => {
+    ensureLocationRequested();
+  }, [ensureLocationRequested]);
+
   const totalSteps = routeResult?.steps.length ?? 0;
   const safeStepIndex =
     activeStepIndex !== null &&

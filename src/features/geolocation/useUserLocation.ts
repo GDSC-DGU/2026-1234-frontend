@@ -29,6 +29,7 @@ export interface UserLocationState {
   statusMessage: string | null;
   panRequestSeq: number;
   requestLocation: () => void;
+  ensureLocationRequested: () => void;
   stopLocation: () => void;
 }
 
@@ -75,6 +76,7 @@ export function useUserLocation(mapSize: MapSize): UserLocationState {
 
   const watchIdRef = useRef<number | null>(null);
   const shouldPanOnNextFixRef = useRef<boolean>(false);
+  const hasAutoRequestedRef = useRef<boolean>(false);
 
   const clearWatcher = useCallback(() => {
     if (
@@ -93,6 +95,14 @@ export function useUserLocation(mapSize: MapSize): UserLocationState {
       if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
         setRawStatus('unsupported');
         setErrorMessage('이 브라우저에서는 위치 확인을 지원하지 않아요.');
+        return;
+      }
+
+      if (typeof window !== 'undefined' && window.isSecureContext === false) {
+        setRawStatus('unsupported');
+        setErrorMessage(
+          '위치 확인은 HTTPS 또는 localhost 환경에서만 사용할 수 있어요.'
+        );
         return;
       }
 
@@ -141,7 +151,34 @@ export function useUserLocation(mapSize: MapSize): UserLocationState {
   );
 
   const requestLocation = useCallback(() => {
+    hasAutoRequestedRef.current = true;
     startWatching(true);
+  }, [startWatching]);
+
+  // 지도를 처음 열 때 아직 거부되지 않았다면 위치 권한을 1회 자동 요청한다.
+  const ensureLocationRequested = useCallback(() => {
+    if (hasAutoRequestedRef.current || watchIdRef.current !== null) return;
+    hasAutoRequestedRef.current = true;
+
+    if (
+      typeof navigator !== 'undefined' &&
+      'permissions' in navigator &&
+      typeof navigator.permissions?.query === 'function'
+    ) {
+      navigator.permissions
+        .query({ name: 'geolocation' })
+        .then((perm) => {
+          if (perm.state !== 'denied') {
+            startWatching(false);
+          }
+        })
+        .catch(() => {
+          startWatching(false);
+        });
+      return;
+    }
+
+    startWatching(false);
   }, [startWatching]);
 
   const stopLocation = useCallback(() => {
@@ -228,6 +265,7 @@ export function useUserLocation(mapSize: MapSize): UserLocationState {
     statusMessage: derived.statusMessage,
     panRequestSeq,
     requestLocation,
+    ensureLocationRequested,
     stopLocation,
   };
 }
