@@ -1,4 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import {
+  getMascotMeta,
+  useMascotStore,
+} from '../../features/feedback-spike/useMascotStore';
 import { useSavedItemsStore } from '../../features/feedback-spike/useSavedItemsStore';
 import { Icon } from '../../shared/ui/Icon';
 
@@ -112,6 +116,8 @@ export const FreshmanGuidePanel: React.FC<FreshmanGuidePanelProps> = ({
 
   const savedItems = useSavedItemsStore((s) => s.items);
   const saveItem = useSavedItemsStore((s) => s.saveItem);
+  const mascotId = useMascotStore((s) => s.mascotId);
+  const mascot = getMascotMeta(mascotId);
 
   useEffect(() => {
     try {
@@ -211,12 +217,33 @@ export const FreshmanGuidePanel: React.FC<FreshmanGuidePanelProps> = ({
                   %)
                 </span>
               </div>
-              <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#e6e6e3]">
+              <div className="relative mt-9 mb-1 h-2.5 w-full rounded-full bg-[#e6e6e3]">
                 <div
-                  className="h-full rounded-full bg-orange transition-all duration-200"
+                  className="h-full rounded-full bg-orange transition-all duration-300"
                   style={{ width: `${progressPercent}%` }}
                 />
+                <div
+                  className="pointer-events-none absolute -top-9 transition-all duration-300"
+                  style={{
+                    left: `${Math.min(94, Math.max(7, progressPercent))}%`,
+                  }}
+                >
+                  <img
+                    src={mascot.runSrc ?? mascot.src}
+                    alt={`${mascot.name} 진행률 캐릭터`}
+                    className={`h-11 w-11 object-contain drop-shadow-xs ${
+                      progressPercent < 100
+                        ? 'akobot-mascot-run'
+                        : '-translate-x-1/2'
+                    }`}
+                  />
+                </div>
               </div>
+              {progressPercent === 100 && (
+                <p className="mt-2 mb-0 text-[11px] font-semibold text-orange">
+                  입학 준비 완료! 동국대 캠퍼스 생활을 시작해 보세요.
+                </p>
+              )}
             </div>
 
             <ul className="m-0 list-none p-0">
