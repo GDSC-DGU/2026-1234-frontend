@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { AccountSessionModal } from '../features/auth/AccountSessionModal';
 import { useAuthSession } from '../features/auth/useAuthSession';
 import { createId } from '../features/chat-assistant/chatReplyFormatters';
 import { useRouteUiStore } from '../shared/store/useRouteUiStore';
@@ -392,43 +393,16 @@ export const GuideWorkspacePage: React.FC = () => {
         </ArtifactSheetShell>
       )}
 
-      {isLogoutConfirmOpen && (
-        <div
-          className="confirm-modal-backdrop"
-          role="presentation"
-          onClick={() => setIsLogoutConfirmOpen(false)}
-        >
-          <div
-            className="confirm-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="logout-modal-title"
-            aria-describedby="logout-modal-desc"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 id="logout-modal-title">로그아웃하시겠어요?</h3>
-            <p id="logout-modal-desc">
-              로그아웃하면 현재 대화 화면에서 나가며, 저장된 대화 기록을 보려면
-              Google 계정으로 다시 로그인해야 합니다.
-            </p>
-            <div className="confirm-modal-actions">
-              <button
-                type="button"
-                className="confirm-btn-cancel"
-                onClick={() => setIsLogoutConfirmOpen(false)}
-              >
-                취소
-              </button>
-              <button
-                type="button"
-                className="confirm-btn-danger"
-                onClick={() => void auth.handleSignOut()}
-              >
-                로그아웃
-              </button>
-            </div>
-          </div>
-        </div>
+      {isLogoutConfirmOpen && auth.currentUser && (
+        <AccountSessionModal
+          user={auth.currentUser}
+          isDeletingAccount={auth.isDeletingAccount}
+          deleteAccountError={auth.deleteAccountError}
+          onClose={() => setIsLogoutConfirmOpen(false)}
+          onSignOut={() => void auth.handleSignOut()}
+          onDeleteAccount={() => void auth.handleDeleteAccount()}
+          onClearDeleteError={auth.clearDeleteAccountError}
+        />
       )}
     </div>
   );
