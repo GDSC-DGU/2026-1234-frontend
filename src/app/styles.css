@@ -1346,7 +1346,7 @@ button {
 }
 
 .map2d-lf-marker.lf-above-step > * {
-  transform: translate(-50%, calc(-100% - 12px));
+  transform: translate(-50%, calc(-100% - 26px));
 }
 
 .map2d-lf-marker.lf-below > * {
@@ -1444,6 +1444,54 @@ button {
   border: 1.5px solid white;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   white-space: nowrap;
+}
+
+.map2d-mascot-step {
+  position: absolute;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.map2d-mascot-step-full {
+  width: 44px;
+  height: 44px;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.24));
+}
+
+.map2d-mascot-step-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2.5px solid #ef6c26;
+  padding: 3px;
+  box-shadow: 0 3px 10px rgba(239, 108, 38, 0.34);
+  overflow: hidden;
+}
+
+.map2d-mascot-step-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.map2d-mascot-pin-toggle {
+  border: 0;
+  border-radius: 999px;
+  background: #fff3ec;
+  color: #ef6c26;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.map2d-mascot-pin-toggle:hover {
+  background: #ffe6d6;
 }
 
 /* Integrated Bottom Slot: Building Detail Card & Idle Route Notice */

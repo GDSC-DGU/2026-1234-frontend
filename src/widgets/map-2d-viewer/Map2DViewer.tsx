@@ -22,9 +22,14 @@ import {
   toLatLng,
 } from './map2dGeometry';
 import {
+  getMascotMeta,
+  useMascotStore,
+} from '../../features/feedback-spike/useMascotStore';
+import {
   buildFallbackSvg,
   makeEl,
   makeIcon,
+  makeMascotStepPinEl,
   makePinEl,
   PixelCRS,
 } from './map2dHelpers';
@@ -74,6 +79,11 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
 
   const [zoom, setZoom] = useState<number>(DEFAULT_ZOOM);
   const [showPlaceLabels, setShowPlaceLabels] = useState<boolean>(true);
+  const [mascotPinVariant, setMascotPinVariant] = useState<'full' | 'badge'>(
+    'full'
+  );
+  const mascotId = useMascotStore((s) => s.mascotId);
+  const mascot = getMascotMeta(mascotId);
 
   const isZoomedOut = zoom < LABEL_HIDE_ZOOM;
 
@@ -448,24 +458,43 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
       }).addTo(group);
     }
 
-    // (E) 중간 안내 단계(START/ARRIVE 제외) 선택 시 단계 태그
-    if (
-      activeStep &&
-      activeStep.action !== 'START' &&
-      activeStep.action !== 'ARRIVE'
-    ) {
+    // (E) 현재 진행 단계 캐릭터 마커 + 중간 단계 태그
+    if (activeStep) {
       const stepIndex = activeStep.index;
+      const mascotImgSrc =
+        mascotPinVariant === 'badge'
+          ? (mascot.faceSrc ?? mascot.src)
+          : (mascot.guideSrc ?? mascot.src);
       L.marker(toLatLng(activeStep.position), {
         icon: makeIcon(
-          makeEl('map2d-active-step-pin', `${stepIndex + 1}단계 지점`),
-          'above-step'
+          makeMascotStepPinEl(
+            mascotImgSrc,
+            `${mascot.name} 현재 위치 (${stepIndex + 1}단계)`,
+            mascotPinVariant
+          ),
+          'center'
         ),
-        alt: `${stepIndex + 1}단계 지점`,
+        title: `${mascot.name} · ${stepIndex + 1}단계 지점`,
+        alt: `${mascot.name} 현재 위치`,
         keyboard: false,
-        zIndexOffset: 700,
+        zIndexOffset: 680,
       })
         .on('click', () => propsRef.current.onSelectStep(stepIndex))
         .addTo(group);
+
+      if (activeStep.action !== 'START' && activeStep.action !== 'ARRIVE') {
+        L.marker(toLatLng(activeStep.position), {
+          icon: makeIcon(
+            makeEl('map2d-active-step-pin', `${stepIndex + 1}단계 지점`),
+            'above-step'
+          ),
+          alt: `${stepIndex + 1}단계 지점`,
+          keyboard: false,
+          zIndexOffset: 700,
+        })
+          .on('click', () => propsRef.current.onSelectStep(stepIndex))
+          .addTo(group);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -478,6 +507,8 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
     toPlace,
     routeResult,
     activeStepIndex,
+    mascotId,
+    mascotPinVariant,
   ]);
 
   // 6. 경로 결과가 바뀌면 전체 경로가 한눈에 들어오도록 자동 맞춤
@@ -546,6 +577,20 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
             />
             <span>라벨</span>
           </label>
+          {routeResult && activeStep && (
+            <button
+              type="button"
+              className="map2d-mascot-pin-toggle"
+              onClick={() =>
+                setMascotPinVariant((prev) =>
+                  prev === 'full' ? 'badge' : 'full'
+                )
+              }
+              title="현재 위치 캐릭터 마커 모양 전환 (전신 / 원형 배지)"
+            >
+              핀: {mascotPinVariant === 'full' ? '전신' : '원형 배지'}
+            </button>
+          )}
         </div>
 
         {/* 우상단: 확대 / 축소 / 초기 위치 */}
