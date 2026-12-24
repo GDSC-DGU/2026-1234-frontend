@@ -297,7 +297,13 @@ export function useWorkspaceChat({
       sendingSessionVerRef.current = sessionVer;
       setIsLoading(true);
       try {
-        const res = await fetchNextCourse({ mode, avoidStairs });
+        const currentLocOrigin = await mapNav.resolveCurrentLocationPlace();
+        if (sessionVer !== chatSessionVersionRef.current) return;
+        const res = await fetchNextCourse({
+          fromPlaceId: currentLocOrigin?.id,
+          mode,
+          avoidStairs,
+        });
         if (sessionVer !== chatSessionVersionRef.current) return;
         if (res.route) {
           const payload = mapNav.handleOpenNextCourseRoute(res, {

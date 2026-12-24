@@ -9,9 +9,11 @@ import {
   BuildingSummary,
   MapInfoResponse,
   PlaceSummary,
+  Point,
   RouteResponse,
 } from '../../shared/types/api';
 import { MapPickTarget } from '../../shared/types/ui';
+import type { UserLocationStatus } from '../../features/geolocation/useUserLocation';
 import {
   clampMapPixel,
   DEFAULT_ZOOM,
@@ -26,6 +28,7 @@ import {
   makeEl,
   makeIcon,
   makePinEl,
+  makeUserLocationEl,
   PixelCRS,
 } from './map2dHelpers';
 
@@ -40,6 +43,12 @@ interface Map2DViewerProps {
   activeStepIndex: number | null;
   mapPickTarget: MapPickTarget;
   selectedBuildingId: number | null;
+  userLocationPosition?: Point | null;
+  userLocationAccuracyPx?: number | null;
+  userLocationStatus?: UserLocationStatus;
+  userLocationMessage?: string | null;
+  userLocationPanSeq?: number;
+  onRequestUserLocation?: () => void;
   onMapPixelClick: (x: number, y: number) => void;
   onSelectStep: (stepIndex: number) => void;
   onSelectBuilding: (buildingId: number) => void;
@@ -56,6 +65,12 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
     activeStepIndex,
     mapPickTarget,
     selectedBuildingId,
+    userLocationPosition = null,
+    userLocationAccuracyPx = null,
+    userLocationStatus = 'idle',
+    userLocationMessage = null,
+    userLocationPanSeq = 0,
+    onRequestUserLocation,
   } = props;
 
   const mapElRef = useRef<HTMLDivElement | null>(null);
@@ -64,6 +79,8 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
   const floorGroupRef = useRef<L.LayerGroup | null>(null);
   const routeGroupRef = useRef<L.LayerGroup | null>(null);
   const markerGroupRef = useRef<L.LayerGroup | null>(null);
+  const userLocGroupRef = useRef<L.LayerGroup | null>(null);
+  const lastHandledPanSeqRef = useRef<number>(0);
 
   // Leaflet 이벤트 핸들러는 한 번만 등록되므로 최신 props는 ref로 읽는다.
   const propsRef = useRef(props);
@@ -117,6 +134,7 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
     floorGroupRef.current = L.layerGroup().addTo(map);
     routeGroupRef.current = L.layerGroup().addTo(map);
     markerGroupRef.current = L.layerGroup().addTo(map);
+    userLocGroupRef.current = L.layerGroup().addTo(map);
 
     // 드래그와 클릭 구분은 Leaflet이 처리한다 (드래그 후에는 click이 발생하지 않는다)
     map.on('click', (e: L.LeafletMouseEvent) => {
@@ -140,6 +158,7 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
       floorGroupRef.current = null;
       routeGroupRef.current = null;
       markerGroupRef.current = null;
+      userLocGroupRef.current = null;
     };
   }, []);
 
@@ -516,6 +535,55 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
     if (building) map.panTo(toLatLng(building.position));
   }, [selectedBuildingId, buildings]);
 
+  // 9. 현재 위치 파란 점 + 정확도 반경 원
+  useEffect(() => {
+    const group = userLocGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+    if (!userLocationPosition) return;
+
+    const center = toLatLng(userLocationPosition);
+    if (userLocationAccuracyPx !== null && userLocationAccuracyPx > 4) {
+      L.circle(center, {
+        radius: Math.min(userLocationAccuracyPx, 240),
+        color: '#2563eb',
+        weight: 1.5,
+        opacity: 0.4,
+        fillColor: '#3b82f6',
+        fillOpacity: 0.12,
+        interactive: false,
+      }).addTo(group);
+    }
+
+    L.marker(center, {
+      icon: makeIcon(makeUserLocationEl(), 'center'),
+      title: '현재 위치',
+      alt: '현재 위치',
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: 650,
+    }).addTo(group);
+  }, [userLocationPosition, userLocationAccuracyPx]);
+
+  // 10. 내 위치 버튼 클릭 시 현재 위치로 지도 중심 이동
+  useEffect(() => {
+    const map = mapRef.current;
+    if (
+      !map ||
+      !userLocationPosition ||
+      userLocationPanSeq === 0 ||
+      userLocationPanSeq === lastHandledPanSeqRef.current
+    ) {
+      return;
+    }
+    lastHandledPanSeqRef.current = userLocationPanSeq;
+    const targetZoom = Math.min(
+      mapInfo.maxZoom,
+      Math.max(map.getZoom(), -0.5)
+    );
+    map.setView(toLatLng(userLocationPosition), targetZoom, { animate: true });
+  }, [userLocationPanSeq, userLocationPosition, mapInfo.maxZoom]);
+
   return (
     <section className="map2d-section" aria-label="2D 캠퍼스 픽셀 좌표 지도 뷰어">
       <div
@@ -577,7 +645,31 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
           >
             ↺
           </button>
+          {onRequestUserLocation && (
+            <button
+              type="button"
+              className={`map-locate-btn ${
+                userLocationStatus === 'active'
+                  ? 'is-active'
+                  : userLocationStatus === 'locating'
+                  ? 'is-locating'
+                  : ''
+              }`}
+              aria-label="내 위치 확인"
+              title="내 위치로 이동"
+              onClick={onRequestUserLocation}
+            >
+              <Icon name="locate" size={16} />
+            </button>
+          )}
         </div>
+
+        {/* 현재 위치 상태 안내 토스트 */}
+        {userLocationMessage && (
+          <div className="map2d-location-toast" role="status">
+            {userLocationMessage}
+          </div>
+        )}
 
         {/* 좌하단: 다크 알약 배지 */}
         {routeResult && activeStep && (

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import type { UserLocationState } from '../../features/geolocation/useUserLocation';
 import {
   formatDurationText,
   formatFloorLabel,
@@ -23,6 +24,8 @@ interface MapArtifactPanelProps {
   mapInfo: MapInfoResponse;
   buildings: BuildingSummary[];
   landmarks: PlaceSummary[];
+  userLocation: UserLocationState;
+  currentLocationPlace: PlaceSummary | null;
   routeResult: RouteResponse | null;
   selectedBuilding: BuildingDetailResponse | null;
   hasServerError: boolean;
@@ -33,6 +36,7 @@ interface MapArtifactPanelProps {
   onCloseBuildingDetail: () => void;
   onSelectFrom: (place: PlaceSummary) => void;
   onSelectTo: (place: PlaceSummary) => void;
+  onUseCurrentLocationAsFrom: () => void;
   onSwapPlaces: () => void;
   onRetryConnection: () => void;
   onFallbackToMock: () => void;
@@ -49,6 +53,8 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
   mapInfo,
   buildings,
   landmarks,
+  userLocation,
+  currentLocationPlace,
   routeResult,
   selectedBuilding,
   hasServerError,
@@ -59,6 +65,7 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
   onCloseBuildingDetail,
   onSelectFrom,
   onSelectTo,
+  onUseCurrentLocationAsFrom,
   onSwapPlaces,
   onRetryConnection,
   onFallbackToMock,
@@ -196,9 +203,25 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
                 ? `지도를 클릭하면 ${
                     mapPickTarget === 'FROM' ? '출발지' : '도착지'
                   }가 지정됩니다.`
+                : userLocation.isInsideCampus && currentLocationPlace
+                ? `현재 위치(${currentLocationPlace.name} 인근) 기준 · 도착지를 고르면 바로 안내해요.`
                 : '지도에서 건물을 누르거나 출발·도착을 찍어보세요.'}
             </span>
             <div className="artifact-pick-buttons">
+              {userLocation.isInsideCampus && (
+                <button
+                  type="button"
+                  className={
+                    currentLocationPlace &&
+                    fromPlace?.id === currentLocationPlace.id
+                      ? 'pick-pill active'
+                      : 'pick-pill'
+                  }
+                  onClick={onUseCurrentLocationAsFrom}
+                >
+                  현위치 출발
+                </button>
+              )}
               <button
                 type="button"
                 className={
@@ -303,6 +326,12 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
                 activeStepIndex={activeStepIndex}
                 mapPickTarget={mapPickTarget}
                 selectedBuildingId={selectedBuilding?.id ?? null}
+                userLocationPosition={userLocation.pixelPosition}
+                userLocationAccuracyPx={userLocation.accuracyPx}
+                userLocationStatus={userLocation.status}
+                userLocationMessage={userLocation.statusMessage}
+                userLocationPanSeq={userLocation.panRequestSeq}
+                onRequestUserLocation={userLocation.requestLocation}
                 onMapPixelClick={onMapPixelClick}
                 onSelectStep={(idx) => setActiveStepIndex(idx)}
                 onSelectBuilding={onSelectBuilding}

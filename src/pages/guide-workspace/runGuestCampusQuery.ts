@@ -129,15 +129,26 @@ export async function runGuestCampusQuery(
   if (intent.kind === 'ROUTE') {
     const nextMode = intent.mode ?? mode;
     const nextAvoidRoad = intent.avoidRoad ?? avoidRoad;
-    const usedDefaultOrigin = !intent.fromQuery && !fromPlace;
     setIsLoading(true);
     try {
-      const [resolvedFrom, resolvedTo] = await Promise.all([
-        intent.fromQuery
-          ? resolvePlaceByQuery(intent.fromQuery)
-          : Promise.resolve(fromPlace ?? (await resolvePlaceByQuery('정문'))),
-        resolvePlaceByQuery(intent.toQuery),
-      ]);
+      let resolvedFrom: PlaceSummary | null = null;
+      let usedDefaultOrigin = false;
+
+      const resolvedToPromise = resolvePlaceByQuery(intent.toQuery);
+      if (intent.fromQuery) {
+        resolvedFrom = await resolvePlaceByQuery(intent.fromQuery);
+      } else if (fromPlace) {
+        resolvedFrom = fromPlace;
+      } else {
+        const currentLocOrigin = await mapNav.resolveCurrentLocationPlace();
+        if (currentLocOrigin) {
+          resolvedFrom = currentLocOrigin;
+        } else {
+          usedDefaultOrigin = true;
+          resolvedFrom = await resolvePlaceByQuery('정문');
+        }
+      }
+      const resolvedTo = await resolvedToPromise;
       if (isStale()) return;
 
       if (!resolvedFrom || !resolvedTo) {
