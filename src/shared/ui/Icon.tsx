@@ -23,7 +23,9 @@ export type IconName =
   | 'calendar'
   | 'edit'
   | 'paste'
-  | 'panelLeft';
+  | 'panelLeft'
+  | 'sparkles'
+  | 'user';
 
 interface IconProps {
   name: IconName;
@@ -143,6 +145,18 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
     <>
       <rect x="3" y="4" width="18" height="16" rx="2" />
       <path d="M9 4v16" />
+    </>
+  ),
+  sparkles: (
+    <>
+      <path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" />
+      <path d="M19 3v3M17.5 4.5h3" />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 20a8 8 0 0 1 16 0" />
     </>
   ),
 };

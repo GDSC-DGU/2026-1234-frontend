@@ -14,6 +14,7 @@ import type {
   RouteResponse,
 } from '../../shared/types/api';
 import { Icon } from '../../shared/ui/Icon';
+import { useSavedItemsStore } from '../../features/feedback-spike/useSavedItemsStore';
 import { ArtifactRouteSearchBar } from '../../widgets/artifact-search/ArtifactRouteSearchBar';
 import { ArtifactStepsPanel } from '../../widgets/artifact-steps/ArtifactStepsPanel';
 import { BuildingDetailPanel } from '../../widgets/building-detail/BuildingDetailPanel';
@@ -76,6 +77,18 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
   const toggleMapPickTarget = useRouteUiStore((s) => s.toggleMapPickTarget);
 
   const isStepsSheetOpen = useWorkspaceUiStore((s) => s.isStepsSheetOpen);
+  const savedItems = useSavedItemsStore((s) => s.items);
+  const saveArchiveItem = useSavedItemsStore((s) => s.saveItem);
+  const routeSaveTitle =
+    routeResult && fromPlace && toPlace
+      ? `${fromPlace.name} → ${toPlace.name}`
+      : null;
+  const isCurrentRouteSaved = Boolean(
+    routeSaveTitle &&
+      savedItems.some(
+        (it) => it.category === 'shortcut' && it.title === routeSaveTitle
+      )
+  );
   const isSearchOpen = useWorkspaceUiStore((s) => s.isSearchOpen);
   const artifactTitle = useWorkspaceUiStore((s) => s.artifactTitle);
   const artifactSubtitle = useWorkspaceUiStore((s) => s.artifactSubtitle);
@@ -217,6 +230,26 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
               >
                 도착 찍기
               </button>
+              {routeSaveTitle && routeResult && (
+                <button
+                  type="button"
+                  className={
+                    isCurrentRouteSaved ? 'pick-pill active' : 'pick-pill'
+                  }
+                  onClick={() =>
+                    saveArchiveItem({
+                      category: 'shortcut',
+                      title: routeSaveTitle,
+                      summary: `${formatDurationText(
+                        routeResult.summary.totalSeconds
+                      )} · ${routeResult.summary.totalKcal} kcal`,
+                      prompt: `${fromPlace?.name}에서 ${toPlace?.name} 가는 길 알려줘`,
+                    })
+                  }
+                >
+                  {isCurrentRouteSaved ? '저장됨' : '경로 저장'}
+                </button>
+              )}
               {hasSideContent && (
                 <button
                   type="button"

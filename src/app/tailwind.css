@@ -80,6 +80,16 @@
   }
 }
 
+@keyframes akobot-mascot-run {
+  0%,
+  100% {
+    transform: translate(-50%, 0) rotate(-3deg);
+  }
+  50% {
+    transform: translate(-50%, -4px) rotate(4deg);
+  }
+}
+
 @layer utilities {
   .akobot-route-trace {
     stroke-dasharray: 38;
@@ -101,6 +111,10 @@
     animation: akobot-stage-in 0.24s ease-out;
   }
 
+  .akobot-mascot-run {
+    animation: akobot-mascot-run 0.9s ease-in-out infinite;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .akobot-route-trace {
       stroke-dashoffset: 0;
@@ -109,7 +123,8 @@
 
     .akobot-route-pin,
     .akobot-avatar-pulse,
-    .akobot-stage-in {
+    .akobot-stage-in,
+    .akobot-mascot-run {
       animation: none;
     }
   }

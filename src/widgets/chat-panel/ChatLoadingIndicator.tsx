@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  getMascotMeta,
+  useMascotStore,
+} from '../../features/feedback-spike/useMascotStore';
+import {
   LOADING_STAGE_DELAYS_MS,
   resolveLoadingStages,
 } from './chatLoadingStages';
@@ -52,6 +56,9 @@ export const ChatLoadingIndicator: React.FC<ChatLoadingIndicatorProps> = ({
     [latestUserPrompt, isAuthenticated]
   );
   const [stageIndex, setStageIndex] = useState(0);
+  const mascotId = useMascotStore((s) => s.mascotId);
+  const cycleMascot = useMascotStore((s) => s.cycleMascot);
+  const mascot = getMascotMeta(mascotId);
 
   useEffect(() => {
     setStageIndex(0);
@@ -79,12 +86,19 @@ export const ChatLoadingIndicator: React.FC<ChatLoadingIndicatorProps> = ({
       role="status"
       aria-live="polite"
     >
-      <span
-        className="akobot-avatar-pulse mt-0.5 grid h-[27px] w-[27px] shrink-0 place-items-center rounded-[8px_8px_8px_2px] bg-orange font-display text-[12px] font-bold text-paper min-[761px]:h-[30px] min-[761px]:w-[30px] min-[761px]:text-[13px]"
-        aria-hidden="true"
+      <button
+        type="button"
+        onClick={cycleMascot}
+        title={`${mascot.name} · 클릭해서 캐릭터 바꾸기`}
+        aria-label={`캐릭터 ${mascot.name}, 클릭해서 바꾸기`}
+        className="mt-0.5 grid h-[54px] w-[54px] shrink-0 place-items-center overflow-visible border-0 bg-transparent p-0 min-[761px]:h-[68px] min-[761px]:w-[68px]"
       >
-        A
-      </span>
+        <img
+          src={mascot.src}
+          alt={mascot.name}
+          className="h-full w-full object-contain"
+        />
+      </button>
 
       <div className="min-w-0 flex-1 pt-0.5">
         {completedStages.length > 0 && (
