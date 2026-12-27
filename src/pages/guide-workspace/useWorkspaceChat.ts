@@ -376,7 +376,18 @@ export function useWorkspaceChat({
           prependConversationCache(created);
         }
 
-        const res = await sendConversationMessage(convId, { content: text });
+        const chatLocation = await mapNav.userLocation.getFreshChatLocation();
+        if (sessionVer !== chatSessionVersionRef.current) {
+          void invalidateConversationsCache();
+          return;
+        }
+
+        const res = await sendConversationMessage(
+          convId,
+          chatLocation
+            ? { content: text, location: chatLocation }
+            : { content: text }
+        );
         if (sessionVer !== chatSessionVersionRef.current) {
           void invalidateConversationsCache();
           return;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Point } from '../../shared/types/api';
+import type { ChatUserLocation } from '../../shared/types/portal';
 import {
   type GeoCoords,
   isInsideCampusMap,
@@ -7,6 +8,11 @@ import {
   metersToMapPixels,
   wgs84ToMapPixel,
 } from './campusCoords';
+import {
+  buildChatUserLocation,
+  isFreshLocationForReuse,
+  type RawLocationFix,
+} from './chatLocation';
 
 export type UserLocationStatus =
   | 'idle'
@@ -31,6 +37,7 @@ export interface UserLocationState {
   requestLocation: () => void;
   ensureLocationRequested: () => void;
   stopLocation: () => void;
+  getFreshChatLocation: () => Promise<ChatUserLocation | null>;
 }
 
 const GEOLOCATION_OPTIONS: PositionOptions = {
@@ -38,6 +45,16 @@ const GEOLOCATION_OPTIONS: PositionOptions = {
   timeout: 10000,
   maximumAge: 5000,
 };
+
+const CHAT_REFRESH_OPTIONS: PositionOptions = {
+  enableHighAccuracy: true,
+  timeout: 1500,
+  maximumAge: 5000,
+};
+
+function normalizeCapturedAtMs(timestamp: number): number {
+  return Number.isFinite(timestamp) && timestamp > 0 ? timestamp : Date.now();
+}
 
 function getErrorInfo(
   code: number
@@ -77,6 +94,7 @@ export function useUserLocation(mapSize: MapSize): UserLocationState {
   const watchIdRef = useRef<number | null>(null);
   const shouldPanOnNextFixRef = useRef<boolean>(false);
   const hasAutoRequestedRef = useRef<boolean>(false);
+  const latestFixRef = useRef<RawLocationFix | null>(null);
 
   const clearWatcher = useCallback(() => {
     if (
@@ -120,13 +138,20 @@ export function useUserLocation(mapSize: MapSize): UserLocationState {
 
       watchIdRef.current = navigator.geolocation.watchPosition(
         (pos) => {
+          const nextAccuracy = Number.isFinite(pos.coords.accuracy)
+            ? pos.coords.accuracy
+            : null;
+          latestFixRef.current = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracyMeters: nextAccuracy,
+            capturedAtMs: normalizeCapturedAtMs(pos.timestamp),
+          };
           setCoords({
             lat: pos.coords.latitude,
             lng: pos.coords.longitude,
           });
-          setAccuracyMeters(
-            Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null
-          );
+          setAccuracyMeters(nextAccuracy);
           setRawStatus('active');
           setErrorMessage(null);
           if (shouldPanOnNextFixRef.current) {
@@ -184,11 +209,58 @@ export function useUserLocation(mapSize: MapSize): UserLocationState {
   const stopLocation = useCallback(() => {
     clearWatcher();
     shouldPanOnNextFixRef.current = false;
+    latestFixRef.current = null;
     setCoords(null);
     setAccuracyMeters(null);
     setRawStatus('idle');
     setErrorMessage(null);
   }, [clearWatcher]);
+
+  // 채팅 전송 직전 최신 위치를 반환한다. 권한 미허용·실패·유효 범위 초과 시 null.
+  const getFreshChatLocation =
+    useCallback(async (): Promise<ChatUserLocation | null> => {
+      const now = Date.now();
+      const cached = latestFixRef.current;
+      if (cached && isFreshLocationForReuse(cached.capturedAtMs, now)) {
+        const reused = buildChatUserLocation(cached, now);
+        if (reused) return reused;
+      }
+
+      if (
+        watchIdRef.current === null ||
+        typeof navigator === 'undefined' ||
+        !('geolocation' in navigator) ||
+        (typeof window !== 'undefined' && window.isSecureContext === false)
+      ) {
+        return buildChatUserLocation(cached, now);
+      }
+
+      return new Promise<ChatUserLocation | null>((resolve) => {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const nextAccuracy = Number.isFinite(pos.coords.accuracy)
+              ? pos.coords.accuracy
+              : null;
+            const freshFix: RawLocationFix = {
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              accuracyMeters: nextAccuracy,
+              capturedAtMs: normalizeCapturedAtMs(pos.timestamp),
+            };
+            latestFixRef.current = freshFix;
+            setCoords({ lat: freshFix.lat, lng: freshFix.lng });
+            setAccuracyMeters(nextAccuracy);
+            setRawStatus('active');
+            setErrorMessage(null);
+            resolve(buildChatUserLocation(freshFix, Date.now()));
+          },
+          () => {
+            resolve(buildChatUserLocation(latestFixRef.current, Date.now()));
+          },
+          CHAT_REFRESH_OPTIONS
+        );
+      });
+    }, []);
 
   // 이미 위치 권한이 허용된 브라우저에서는 팝업 없이 백그라운드 추적을 시작한다.
   useEffect(() => {
@@ -267,5 +339,6 @@ export function useUserLocation(mapSize: MapSize): UserLocationState {
     requestLocation,
     ensureLocationRequested,
     stopLocation,
+    getFreshChatLocation,
   };
 }
