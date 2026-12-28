@@ -277,6 +277,8 @@ export const GuideWorkspacePage: React.FC = () => {
                   mapInfo={mapNav.mapInfo}
                   buildings={mapNav.buildings}
                   landmarks={mapNav.landmarks}
+                  userLocation={mapNav.userLocation}
+                  currentLocationPlace={mapNav.currentLocationPlace}
                   routeResult={mapNav.routeResult}
                   selectedBuilding={mapNav.selectedBuilding}
                   hasServerError={mapNav.hasServerError}
@@ -290,6 +292,9 @@ export const GuideWorkspacePage: React.FC = () => {
                   }
                   onSelectTo={(place) =>
                     void mapNav.applyEndpointSelection(place, 'TO')
+                  }
+                  onUseCurrentLocationAsFrom={() =>
+                    void mapNav.handleUseCurrentLocationAsFrom()
                   }
                   onSwapPlaces={() => void mapNav.handleSwapPlaces()}
                   onRetryConnection={() => void mapNav.loadMapAndBuildings()}
@@ -326,6 +331,7 @@ export const GuideWorkspacePage: React.FC = () => {
                   isAuthenticated={auth.currentUser !== null}
                   authLoading={auth.authLoading}
                   buildings={mapNav.buildings}
+                  currentLocationPlace={mapNav.currentLocationPlace}
                   isChatCollapsed={isDesktopChatCollapsed}
                   onToggleChatCollapsed={toggleDesktopChatCollapsed}
                   onSignIn={() => void auth.handleSignIn()}

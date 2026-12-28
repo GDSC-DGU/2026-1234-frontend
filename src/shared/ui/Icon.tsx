@@ -23,7 +23,8 @@ export type IconName =
   | 'calendar'
   | 'edit'
   | 'paste'
-  | 'panelLeft';
+  | 'panelLeft'
+  | 'locate';
 
 interface IconProps {
   name: IconName;
@@ -143,6 +144,13 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
     <>
       <rect x="3" y="4" width="18" height="16" rx="2" />
       <path d="M9 4v16" />
+    </>
+  ),
+  locate: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <circle cx="12" cy="12" r="7" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
     </>
   ),
 };

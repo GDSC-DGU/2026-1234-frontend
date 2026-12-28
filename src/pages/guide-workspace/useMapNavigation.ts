@@ -3,6 +3,7 @@ import {
   createId,
   formatRouteReply,
 } from '../../features/chat-assistant/chatReplyFormatters';
+import { useUserLocation } from '../../features/geolocation/useUserLocation';
 import {
   ApiClientError,
   calculateRoute,
@@ -93,8 +94,94 @@ export function useMapNavigation({
     useState<BuildingDetailResponse | null>(null);
   const [routeResult, setRouteResult] = useState<RouteResponse | null>(null);
   const [mockLandmarks, setMockLandmarks] = useState<PlaceSummary[]>([]);
+  const [currentLocationPlace, setCurrentLocationPlace] =
+    useState<PlaceSummary | null>(null);
+
+  const userLocation = useUserLocation(mapInfo);
 
   const requestIdRef = useRef(0);
+  const locPlaceReqIdRef = useRef(0);
+  const lastResolvedLocRef = useRef<{
+    x: number;
+    y: number;
+    useMock: boolean;
+    place: PlaceSummary;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!userLocation.isInsideCampus || !userLocation.pixelPosition) {
+      locPlaceReqIdRef.current += 1;
+      lastResolvedLocRef.current = null;
+      setCurrentLocationPlace(null);
+      return;
+    }
+
+    const pos = userLocation.pixelPosition;
+    const prev = lastResolvedLocRef.current;
+    if (
+      prev &&
+      prev.useMock === useMock &&
+      Math.hypot(prev.x - pos.x, prev.y - pos.y) < 20
+    ) {
+      return;
+    }
+
+    const reqId = ++locPlaceReqIdRef.current;
+    void fetchNearestPlace({
+      x: Math.round(pos.x),
+      y: Math.round(pos.y),
+      floor: 0,
+    })
+      .then((res) => {
+        if (reqId !== locPlaceReqIdRef.current) return;
+        lastResolvedLocRef.current = {
+          x: pos.x,
+          y: pos.y,
+          useMock,
+          place: res.place,
+        };
+        setCurrentLocationPlace(res.place);
+      })
+      .catch(() => {
+        if (reqId !== locPlaceReqIdRef.current) return;
+        setCurrentLocationPlace(null);
+      });
+  }, [userLocation.isInsideCampus, userLocation.pixelPosition, useMock]);
+
+  const resolveCurrentLocationPlace =
+    useCallback(async (): Promise<PlaceSummary | null> => {
+      if (!userLocation.isInsideCampus || !userLocation.pixelPosition) {
+        return null;
+      }
+      const pos = userLocation.pixelPosition;
+      const prev = lastResolvedLocRef.current;
+      if (
+        prev &&
+        prev.useMock === useMock &&
+        Math.hypot(prev.x - pos.x, prev.y - pos.y) < 20
+      ) {
+        return prev.place;
+      }
+      const reqId = ++locPlaceReqIdRef.current;
+      try {
+        const res = await fetchNearestPlace({
+          x: Math.round(pos.x),
+          y: Math.round(pos.y),
+          floor: 0,
+        });
+        if (reqId !== locPlaceReqIdRef.current) return null;
+        lastResolvedLocRef.current = {
+          x: pos.x,
+          y: pos.y,
+          useMock,
+          place: res.place,
+        };
+        setCurrentLocationPlace(res.place);
+        return res.place;
+      } catch {
+        return null;
+      }
+    }, [userLocation.isInsideCampus, userLocation.pixelPosition, useMock]);
 
   useEffect(() => {
     if (!useMock) {
@@ -386,10 +473,22 @@ export function useMapNavigation({
     place: PlaceSummary,
     target: 'FROM' | 'TO'
   ) => {
-    const nextFrom = target === 'FROM' ? place : fromPlace;
+    let nextFrom = target === 'FROM' ? place : fromPlace;
     const nextTo = target === 'TO' ? place : toPlace;
-    if (target === 'FROM') setFromPlace(place);
-    else setToPlace(place);
+    if (target === 'FROM') {
+      setFromPlace(place);
+    } else {
+      setToPlace(place);
+      if (!nextFrom) {
+        const reqSnapshot = requestIdRef.current;
+        const locOrigin = await resolveCurrentLocationPlace();
+        if (reqSnapshot !== requestIdRef.current) return;
+        if (locOrigin) {
+          nextFrom = locOrigin;
+          setFromPlace(locOrigin);
+        }
+      }
+    }
 
     if (nextFrom && nextTo) {
       await runRouteAndAnnounce(nextFrom, nextTo, mode, avoidRoad, avoidStairs);
@@ -402,6 +501,21 @@ export function useMapNavigation({
         }도 알려주시면 경로를 그려드릴게요!`
       );
     }
+  };
+
+  const handleUseCurrentLocationAsFrom = async () => {
+    if (!userLocation.isInsideCampus || !userLocation.pixelPosition) {
+      userLocation.requestLocation();
+      return;
+    }
+    const reqId = ++requestIdRef.current;
+    const locOrigin = await resolveCurrentLocationPlace();
+    if (reqId !== requestIdRef.current) return;
+    if (!locOrigin) {
+      setArtifactError('현재 위치 인근 장소를 찾지 못했어요.');
+      return;
+    }
+    await applyEndpointSelection(locOrigin, 'FROM');
   };
 
   const handleSwapPlaces = async () => {
@@ -568,6 +682,9 @@ export function useMapNavigation({
     mapInfo,
     buildings,
     landmarks,
+    userLocation,
+    currentLocationPlace,
+    resolveCurrentLocationPlace,
     isRouteLoading,
     hasServerError,
     displayedArtifactError,
@@ -582,6 +699,7 @@ export function useMapNavigation({
     handleOpenArtifact,
     recalculateActiveRouteIfNeeded,
     applyEndpointSelection,
+    handleUseCurrentLocationAsFrom,
     handleSwapPlaces,
     handleMapPixelClick,
     handleSelectBuildingOnMap,

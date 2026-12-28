@@ -28,6 +28,14 @@ export function makePinEl(variant: 'pin-from' | 'pin-to'): HTMLElement {
   return wrap;
 }
 
+// 현재 위치 파란 점 + 펄스 링
+export function makeUserLocationEl(): HTMLElement {
+  const wrap = makeEl('map2d-user-loc');
+  wrap.appendChild(makeEl('map2d-user-loc-pulse'));
+  wrap.appendChild(makeEl('map2d-user-loc-dot'));
+  return wrap;
+}
+
 export function makeIcon(
   inner: HTMLElement,
   anchor: 'center' | 'above' | 'above-step' | 'below'

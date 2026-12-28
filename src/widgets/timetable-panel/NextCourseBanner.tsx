@@ -14,6 +14,7 @@ export interface NextCourseRouteOptions {
 
 interface NextCourseBannerProps {
   hasCourses: boolean;
+  currentLocationPlace?: PlaceSummary | null;
   onOpenRouteOnMap: (
     info: NextCourseResponse,
     options: NextCourseRouteOptions
@@ -51,6 +52,7 @@ function getRouteErrorLabel(code: string): string {
 
 export const NextCourseBanner: React.FC<NextCourseBannerProps> = ({
   hasCourses,
+  currentLocationPlace = null,
   onOpenRouteOnMap,
 }) => {
   const [mode, setMode] = useState<RouteMode>(
@@ -73,9 +75,13 @@ export const NextCourseBanner: React.FC<NextCourseBannerProps> = ({
     null
   );
 
+  const effectiveOriginId = selectedOrigin?.id ?? currentLocationPlace?.id;
+  const usingCurrentLocationOrigin =
+    !selectedOrigin && currentLocationPlace !== null;
+
   const nextCourseQuery = useNextCourseQuery(
     {
-      fromPlaceId: selectedOrigin?.id,
+      fromPlaceId: effectiveOriginId,
       mode,
       avoidStairs,
     },
@@ -216,7 +222,10 @@ export const NextCourseBanner: React.FC<NextCourseBannerProps> = ({
                   {nextInfo.origin ? (
                     <span className="next-course-origin-label">
                       출발: <strong>{nextInfo.origin.placeName}</strong> (
-                      {getOriginSourceLabel(nextInfo.origin.source)})
+                      {usingCurrentLocationOrigin &&
+                      nextInfo.origin.source === 'REQUEST'
+                        ? '현재 위치 기준'
+                        : getOriginSourceLabel(nextInfo.origin.source)})
                     </span>
                   ) : (
                     <span className="next-course-origin-label">

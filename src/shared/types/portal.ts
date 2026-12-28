@@ -122,8 +122,17 @@ export interface CreateConversationRequest {
   title?: string | null;
 }
 
+export interface ChatUserLocation {
+  lat: number;
+  lng: number;
+  accuracyMeters?: number | null;
+  capturedAt?: string | null;
+  floor?: number | null;
+}
+
 export interface SendMessageRequest {
   content: string;
+  location?: ChatUserLocation | null;
 }
 
 export interface SendMessageResponse {
