@@ -122,11 +122,16 @@ describe('routeTracking', () => {
     ).toBeNull();
   });
 
-  it('앞선 실외 단계 반경(15m) 안에 들어오면 해당 단계로 자동 진행한다', () => {
+  it('앞선 실외 단계 반경 안에 들어오거나 경로를 따라 이동하며 앞선 단계에 더 가까워지면 자동 진행한다', () => {
     const route = createSampleRoute(false);
     const within10m = metersToMapPixels(10, CAMPUS_BASE_MAP_SIZE);
     expect(
       findAutoAdvanceStepIndex({ x: 1400 + within10m, y: 2000 }, route, 0)
+    ).toBe(1);
+
+    // 경로선 위에서 단계 0(1000,2000)보다 단계 1(1400,2000)에 더 가까워지면 정확히 찍지 않아도 진행
+    expect(
+      findAutoAdvanceStepIndex({ x: 1260, y: 2000 }, route, 0)
     ).toBe(1);
 
     // 이미 지나온 단계로는 되돌아가지 않는다
@@ -134,10 +139,10 @@ describe('routeTracking', () => {
       findAutoAdvanceStepIndex({ x: 1000, y: 2000 }, route, 1)
     ).toBeNull();
 
-    // 15m 밖이면 진행하지 않는다
-    const away25m = metersToMapPixels(25, CAMPUS_BASE_MAP_SIZE);
+    // 경로에서 40m 이상 이탈한 상태에서는 단계를 임의로 넘기지 않는다
+    const away40m = metersToMapPixels(40, CAMPUS_BASE_MAP_SIZE);
     expect(
-      findAutoAdvanceStepIndex({ x: 1400 + away25m, y: 2000 }, route, 0)
+      findAutoAdvanceStepIndex({ x: 1400 + away40m, y: 2000 }, route, 0)
     ).toBeNull();
   });
 

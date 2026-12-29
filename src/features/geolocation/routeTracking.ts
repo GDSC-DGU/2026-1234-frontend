@@ -7,8 +7,10 @@ import {
 
 /** 실내 GPS 튐으로 인한 오작동을 막기 위해 30m 이하 정확도에서만 자동 추적을 활성화한다. */
 export const LIVE_TRACKING_MAX_ACCURACY_METERS = 30;
-/** 다음 실외 안내 단계 좌표에서 15m 이내로 접근하면 단계를 자동 진행한다. */
-export const STEP_ADVANCE_RADIUS_METERS = 15;
+/** 다음 실외 안내 단계 좌표에서 22m 이내로 접근하면 단계를 자동 진행한다. */
+export const STEP_ADVANCE_RADIUS_METERS = 22;
+/** 경로선에서 30m 이내로 따라 걷는 중 현재 단계보다 앞선 단계에 더 가까워지면 자동 진행한다. */
+export const ON_ROUTE_PROGRESS_TOLERANCE_METERS = 30;
 /** 실외 경로선에서 35m 이상 벗어나면 경로 이탈로 판정해 재탐색한다. */
 export const OFF_ROUTE_THRESHOLD_METERS = 35;
 /** 채팅 길안내 등으로 열린 경로의 시작점이 현재 위치에서 60m 이내면 현재 위치 출발 경로로 간주한다. */
@@ -114,8 +116,8 @@ export function isNearRouteDestination(
 }
 
 /**
- * 현재 위치가 앞선 실외 안내 단계(`index > currentStepIndex`)의 반경(15m) 안에
- * 들어왔다면 가장 가까운 앞선 단계 인덱스를 반환한다.
+ * 현재 위치가 앞선 실외 안내 단계(`index > currentStepIndex`)에 도달했거나
+ * 경로를 따라 이동하며 현재 단계보다 앞선 단계에 더 가까워졌다면 해당 단계 인덱스를 반환한다.
  */
 export function findAutoAdvanceStepIndex(
   point: Point,
@@ -125,8 +127,26 @@ export function findAutoAdvanceStepIndex(
 ): number | null {
   if (currentStepIndex >= route.steps.length - 1) return null;
   const radiusPx = metersToMapPixels(STEP_ADVANCE_RADIUS_METERS, mapSize);
-  let bestIndex: number | null = null;
-  let bestDistPx = Number.POSITIVE_INFINITY;
+
+  // 1) 앞선 실외 단계 반경(22m) 안에 직접 들어온 경우 가장 가까운 앞선 단계 선택
+  let bestDirectIndex: number | null = null;
+  let bestDirectDistPx = Number.POSITIVE_INFINITY;
+
+  // 2) 경로선을 따라 이동 중(이탈 30m 이내) 현재 단계보다 앞선 단계에 더 가까워진 경우
+  const currentStep = route.steps[currentStepIndex];
+  const distToCurrentPx = currentStep
+    ? Math.hypot(
+        point.x - currentStep.position.x,
+        point.y - currentStep.position.y
+      )
+    : Number.POSITIVE_INFINITY;
+  const outdoorRouteDistM = distanceToOutdoorRouteMeters(point, route, mapSize);
+  const isFollowingRoute =
+    outdoorRouteDistM !== null &&
+    outdoorRouteDistM <= ON_ROUTE_PROGRESS_TOLERANCE_METERS;
+
+  let bestForwardIndex: number | null = null;
+  let bestForwardDistPx = distToCurrentPx;
 
   for (let i = currentStepIndex + 1; i < route.steps.length; i += 1) {
     const step = route.steps[i];
@@ -135,12 +155,17 @@ export function findAutoAdvanceStepIndex(
       point.x - step.position.x,
       point.y - step.position.y
     );
-    if (distPx <= radiusPx && distPx < bestDistPx) {
-      bestDistPx = distPx;
-      bestIndex = i;
+    if (distPx <= radiusPx && distPx < bestDirectDistPx) {
+      bestDirectDistPx = distPx;
+      bestDirectIndex = i;
+    }
+    if (isFollowingRoute && distPx < bestForwardDistPx) {
+      bestForwardDistPx = distPx;
+      bestForwardIndex = i;
     }
   }
-  return bestIndex;
+
+  return bestDirectIndex ?? bestForwardIndex;
 }
 
 export interface OffRouteRerouteCheck {
