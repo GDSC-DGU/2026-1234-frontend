@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createId } from '../../features/chat-assistant/chatReplyFormatters';
 import { buildArtifactsFromCards } from '../../features/chat-assistant/navigationCards';
+import { shouldRequestLocationForChatQuery } from '../../features/geolocation/chatLocation';
 import {
   createConversation,
   fetchConversationDetail,
@@ -363,6 +364,11 @@ export function useWorkspaceChat({
       setIsLoading(true);
 
       try {
+        // 사용자 클릭/엔터 제스처 안에서 바로 위치 요청을 시작해 iOS Safari 등에서도 권한 팝업이 동작하도록 한다.
+        const locationPromise = mapNav.userLocation.getFreshChatLocation({
+          requestIfPrompt: shouldRequestLocationForChatQuery(text),
+        });
+
         let convId = activeConversationIdRef.current;
         if (convId === null) {
           const created = await createConversation();
@@ -376,7 +382,7 @@ export function useWorkspaceChat({
           prependConversationCache(created);
         }
 
-        const chatLocation = await mapNav.userLocation.getFreshChatLocation();
+        const chatLocation = await locationPromise;
         if (sessionVer !== chatSessionVersionRef.current) {
           void invalidateConversationsCache();
           return;
