@@ -123,7 +123,8 @@ export function findAutoAdvanceStepIndex(
   point: Point,
   route: RouteResponse,
   currentStepIndex: number,
-  mapSize: MapSize = CAMPUS_BASE_MAP_SIZE
+  mapSize: MapSize = CAMPUS_BASE_MAP_SIZE,
+  accuracyMeters?: number | null
 ): number | null {
   if (currentStepIndex >= route.steps.length - 1) return null;
   const radiusPx = metersToMapPixels(STEP_ADVANCE_RADIUS_METERS, mapSize);
@@ -132,7 +133,7 @@ export function findAutoAdvanceStepIndex(
   let bestDirectIndex: number | null = null;
   let bestDirectDistPx = Number.POSITIVE_INFINITY;
 
-  // 2) 경로선을 따라 이동 중(이탈 30m 이내) 현재 단계보다 앞선 단계에 더 가까워진 경우
+  // 2) 경로선을 따라 이동 중(이탈 허용치 = max(30m, 현재 GPS 오차)) 현재 단계보다 앞선 단계에 더 가까워진 경우
   const currentStep = route.steps[currentStepIndex];
   const distToCurrentPx = currentStep
     ? Math.hypot(
@@ -141,9 +142,14 @@ export function findAutoAdvanceStepIndex(
       )
     : Number.POSITIVE_INFINITY;
   const outdoorRouteDistM = distanceToOutdoorRouteMeters(point, route, mapSize);
+  const progressToleranceM =
+    accuracyMeters !== null &&
+    accuracyMeters !== undefined &&
+    Number.isFinite(accuracyMeters)
+      ? Math.max(ON_ROUTE_PROGRESS_TOLERANCE_METERS, accuracyMeters)
+      : ON_ROUTE_PROGRESS_TOLERANCE_METERS;
   const isFollowingRoute =
-    outdoorRouteDistM !== null &&
-    outdoorRouteDistM <= ON_ROUTE_PROGRESS_TOLERANCE_METERS;
+    outdoorRouteDistM !== null && outdoorRouteDistM <= progressToleranceM;
 
   let bestForwardIndex: number | null = null;
   let bestForwardDistPx = distToCurrentPx;

@@ -819,7 +819,8 @@ export function useMapNavigation({
       pos,
       routeResult,
       currentStepIdx,
-      mapInfo
+      mapInfo,
+      userLocation.accuracyMeters
     );
     if (nextStepIdx !== null) {
       setActiveStepIndex(nextStepIdx);
@@ -859,12 +860,17 @@ export function useMapNavigation({
 
     void (async () => {
       const locOrigin = await resolveCurrentLocationPlace();
-      if (
-        reqId !== requestIdRef.current ||
-        !locOrigin ||
-        locOrigin.id === targetTo.id ||
-        locOrigin.id === currentFromId
-      ) {
+      if (reqId !== requestIdRef.current || !locOrigin) {
+        return;
+      }
+      if (locOrigin.id === targetTo.id) {
+        const lastIdx = routeResult.steps.length - 1;
+        if (lastIdx >= 0 && routeResult.steps[lastIdx]?.floor === 0) {
+          setActiveStepIndex(lastIdx);
+        }
+        return;
+      }
+      if (locOrigin.id === currentFromId) {
         return;
       }
 
