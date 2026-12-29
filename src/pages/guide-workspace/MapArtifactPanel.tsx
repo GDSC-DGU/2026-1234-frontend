@@ -25,6 +25,7 @@ interface MapArtifactPanelProps {
   buildings: BuildingSummary[];
   landmarks: PlaceSummary[];
   userLocation: UserLocationState;
+  liveTrackingNotice?: string | null;
   currentLocationPlace: PlaceSummary | null;
   routeResult: RouteResponse | null;
   selectedBuilding: BuildingDetailResponse | null;
@@ -54,6 +55,7 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
   buildings,
   landmarks,
   userLocation,
+  liveTrackingNotice = null,
   currentLocationPlace,
   routeResult,
   selectedBuilding,
@@ -335,7 +337,9 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
                 userLocationPosition={userLocation.pixelPosition}
                 userLocationAccuracyPx={userLocation.accuracyPx}
                 userLocationStatus={userLocation.status}
-                userLocationMessage={userLocation.statusMessage}
+                userLocationMessage={
+                  liveTrackingNotice ?? userLocation.statusMessage
+                }
                 userLocationPanSeq={userLocation.panRequestSeq}
                 onRequestUserLocation={userLocation.requestLocation}
                 onMapPixelClick={onMapPixelClick}

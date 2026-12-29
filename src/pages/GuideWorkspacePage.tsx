@@ -278,6 +278,7 @@ export const GuideWorkspacePage: React.FC = () => {
                   buildings={mapNav.buildings}
                   landmarks={mapNav.landmarks}
                   userLocation={mapNav.userLocation}
+                  liveTrackingNotice={mapNav.liveTrackingNotice}
                   currentLocationPlace={mapNav.currentLocationPlace}
                   routeResult={mapNav.routeResult}
                   selectedBuilding={mapNav.selectedBuilding}
