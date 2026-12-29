@@ -5,8 +5,8 @@ import {
   metersToMapPixels,
 } from './campusCoords';
 
-/** 실내 GPS 튐으로 인한 오작동을 막기 위해 30m 이하 정확도에서만 자동 추적을 활성화한다. */
-export const LIVE_TRACKING_MAX_ACCURACY_METERS = 30;
+/** 실외 건물 밀집 구간 보행을 고려해 백엔드 기준과 동일한 50m 이하 정확도까지 자동 추적을 허용한다. */
+export const LIVE_TRACKING_MAX_ACCURACY_METERS = 50;
 /** 다음 실외 안내 단계 좌표에서 22m 이내로 접근하면 단계를 자동 진행한다. */
 export const STEP_ADVANCE_RADIUS_METERS = 22;
 /** 경로선에서 30m 이내로 따라 걷는 중 현재 단계보다 앞선 단계에 더 가까워지면 자동 진행한다. */
@@ -177,6 +177,7 @@ export interface OffRouteRerouteCheck {
   lastRerouteAtMs: number;
   offRouteDistanceMeters: number | null;
   isNearDestination: boolean;
+  isViewingIndoorStep?: boolean;
 }
 
 export function shouldTriggerOffRouteReroute(
@@ -186,6 +187,7 @@ export function shouldTriggerOffRouteReroute(
   if (!params.isInsideCampus) return false;
   if (params.isRouteLoading) return false;
   if (params.isNearDestination) return false;
+  if (params.isViewingIndoorStep) return false;
   if (
     params.accuracyMeters === null ||
     !Number.isFinite(params.accuracyMeters) ||
@@ -202,5 +204,10 @@ export function shouldTriggerOffRouteReroute(
   ) {
     return false;
   }
-  return params.offRouteDistanceMeters >= OFF_ROUTE_THRESHOLD_METERS;
+  // 오차 반경보다 확실히 더 벗어났을 때만 재탐색해 GPS 튐 오발을 줄인다.
+  const effectiveThreshold = Math.max(
+    OFF_ROUTE_THRESHOLD_METERS,
+    params.accuracyMeters
+  );
+  return params.offRouteDistanceMeters >= effectiveThreshold;
 }

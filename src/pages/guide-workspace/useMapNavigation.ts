@@ -825,6 +825,10 @@ export function useMapNavigation({
       setActiveStepIndex(nextStepIdx);
     }
 
+    const effectiveStepIdx = nextStepIdx ?? currentStepIdx;
+    const isViewingIndoorStep =
+      (routeResult.steps[effectiveStepIdx]?.floor ?? 0) !== 0;
+
     const offRouteDist = distanceToOutdoorRouteMeters(
       pos,
       routeResult,
@@ -842,6 +846,7 @@ export function useMapNavigation({
         lastRerouteAtMs: lastRerouteAtRef.current,
         offRouteDistanceMeters: offRouteDist,
         isNearDestination: nearDest,
+        isViewingIndoorStep,
       })
     ) {
       return;
