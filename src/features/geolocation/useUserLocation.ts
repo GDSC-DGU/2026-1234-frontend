@@ -10,6 +10,7 @@ import {
 } from './campusCoords';
 import {
   buildChatUserLocation,
+  CHAT_LOCATION_MAX_ACCURACY_METERS,
   isFreshLocationForReuse,
   type RawLocationFix,
 } from './chatLocation';
@@ -24,6 +25,11 @@ export type UserLocationStatus =
   | 'timeout'
   | 'unsupported';
 
+export interface GetFreshChatLocationOptions {
+  /** 아직 위치 추적이 시작되지 않았고 권한이 거부되지 않았다면 1회 권한 요청·위치 조회를 시도한다. */
+  requestIfPrompt?: boolean;
+}
+
 export interface UserLocationState {
   status: UserLocationStatus;
   coords: GeoCoords | null;
@@ -37,7 +43,9 @@ export interface UserLocationState {
   requestLocation: () => void;
   ensureLocationRequested: () => void;
   stopLocation: () => void;
-  getFreshChatLocation: () => Promise<ChatUserLocation | null>;
+  getFreshChatLocation: (
+    options?: GetFreshChatLocationOptions
+  ) => Promise<ChatUserLocation | null>;
 }
 
 const GEOLOCATION_OPTIONS: PositionOptions = {
@@ -49,6 +57,12 @@ const GEOLOCATION_OPTIONS: PositionOptions = {
 const CHAT_REFRESH_OPTIONS: PositionOptions = {
   enableHighAccuracy: true,
   timeout: 1500,
+  maximumAge: 5000,
+};
+
+const CHAT_PROMPT_OPTIONS: PositionOptions = {
+  enableHighAccuracy: true,
+  timeout: 6000,
   maximumAge: 5000,
 };
 
@@ -95,6 +109,12 @@ export function useUserLocation(mapSize: MapSize): UserLocationState {
   const shouldPanOnNextFixRef = useRef<boolean>(false);
   const hasAutoRequestedRef = useRef<boolean>(false);
   const latestFixRef = useRef<RawLocationFix | null>(null);
+  const rawStatusRef = useRef<UserLocationStatus>('idle');
+  const permissionStateRef = useRef<PermissionState | null>(null);
+
+  useEffect(() => {
+    rawStatusRef.current = rawStatus;
+  }, [rawStatus]);
 
   const clearWatcher = useCallback(() => {
     if (
@@ -217,8 +237,11 @@ export function useUserLocation(mapSize: MapSize): UserLocationState {
   }, [clearWatcher]);
 
   // 채팅 전송 직전 최신 위치를 반환한다. 권한 미허용·실패·유효 범위 초과 시 null.
-  const getFreshChatLocation =
-    useCallback(async (): Promise<ChatUserLocation | null> => {
+  // requestIfPrompt가 true이면 지도를 열지 않은 첫 위치 질문에서도 사용자 제스처 안에서 바로 권한을 요청한다.
+  const getFreshChatLocation = useCallback(
+    async (
+      options?: GetFreshChatLocationOptions
+    ): Promise<ChatUserLocation | null> => {
       const now = Date.now();
       const cached = latestFixRef.current;
       if (cached && isFreshLocationForReuse(cached.capturedAtMs, now)) {
@@ -227,12 +250,26 @@ export function useUserLocation(mapSize: MapSize): UserLocationState {
       }
 
       if (
-        watchIdRef.current === null ||
         typeof navigator === 'undefined' ||
         !('geolocation' in navigator) ||
         (typeof window !== 'undefined' && window.isSecureContext === false)
       ) {
         return buildChatUserLocation(cached, now);
+      }
+
+      const isWatchingNow = watchIdRef.current !== null;
+      const shouldPrompt =
+        !isWatchingNow &&
+        Boolean(options?.requestIfPrompt) &&
+        permissionStateRef.current !== 'denied' &&
+        rawStatusRef.current !== 'denied';
+
+      if (!isWatchingNow && !shouldPrompt) {
+        return buildChatUserLocation(cached, now);
+      }
+
+      if (shouldPrompt) {
+        hasAutoRequestedRef.current = true;
       }
 
       return new Promise<ChatUserLocation | null>((resolve) => {
@@ -248,23 +285,44 @@ export function useUserLocation(mapSize: MapSize): UserLocationState {
               capturedAtMs: normalizeCapturedAtMs(pos.timestamp),
             };
             latestFixRef.current = freshFix;
+            permissionStateRef.current = 'granted';
             setCoords({ lat: freshFix.lat, lng: freshFix.lng });
             setAccuracyMeters(nextAccuracy);
             setRawStatus('active');
             setErrorMessage(null);
+            if (shouldPrompt && watchIdRef.current === null) {
+              startWatching(false);
+            }
             resolve(buildChatUserLocation(freshFix, Date.now()));
           },
-          () => {
+          (err) => {
+            if (shouldPrompt && err.code === 1) {
+              const info = getErrorInfo(err.code);
+              permissionStateRef.current = 'denied';
+              setRawStatus(info.status);
+              setErrorMessage(info.message);
+            }
             resolve(buildChatUserLocation(latestFixRef.current, Date.now()));
           },
-          CHAT_REFRESH_OPTIONS
+          shouldPrompt ? CHAT_PROMPT_OPTIONS : CHAT_REFRESH_OPTIONS
         );
       });
-    }, []);
+    },
+    [startWatching]
+  );
 
   // 이미 위치 권한이 허용된 브라우저에서는 팝업 없이 백그라운드 추적을 시작한다.
   useEffect(() => {
     let cancelled = false;
+    let permissionStatus: PermissionStatus | null = null;
+    const handlePermissionChange = () => {
+      if (cancelled || !permissionStatus) return;
+      permissionStateRef.current = permissionStatus.state;
+      if (permissionStatus.state === 'granted' && watchIdRef.current === null) {
+        startWatching(false);
+      }
+    };
+
     if (
       typeof navigator !== 'undefined' &&
       'permissions' in navigator &&
@@ -273,16 +331,21 @@ export function useUserLocation(mapSize: MapSize): UserLocationState {
       navigator.permissions
         .query({ name: 'geolocation' })
         .then((perm) => {
-          if (!cancelled && perm.state === 'granted') {
+          if (cancelled) return;
+          permissionStatus = perm;
+          permissionStateRef.current = perm.state;
+          perm.addEventListener?.('change', handlePermissionChange);
+          if (perm.state === 'granted') {
             startWatching(false);
           }
         })
         .catch(() => {
-          // Permissions API 미지원 환경은 버튼 클릭 시 요청
+          // Permissions API 미지원 환경은 버튼 클릭 또는 위치 질문 시 요청
         });
     }
     return () => {
       cancelled = true;
+      permissionStatus?.removeEventListener?.('change', handlePermissionChange);
       clearWatcher();
     };
   }, [startWatching, clearWatcher]);
@@ -314,6 +377,10 @@ export function useUserLocation(mapSize: MapSize): UserLocationState {
       };
     }
 
+    const isLowAccuracy =
+      accuracyMeters !== null &&
+      accuracyMeters > CHAT_LOCATION_MAX_ACCURACY_METERS;
+
     return {
       pixelPosition: pt,
       accuracyPx:
@@ -322,7 +389,9 @@ export function useUserLocation(mapSize: MapSize): UserLocationState {
           : null,
       isInsideCampus: true,
       status: 'active' as UserLocationStatus,
-      statusMessage: null,
+      statusMessage: isLowAccuracy
+        ? `현재 위치 오차가 커요(약 ${Math.round(accuracyMeters)}m). 실내에서는 부정확할 수 있어요.`
+        : null,
     };
   }, [coords, mapSize, rawStatus, errorMessage, accuracyMeters]);
 

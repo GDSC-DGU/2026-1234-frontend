@@ -6,6 +6,19 @@ export const CHAT_LOCATION_MAX_FUTURE_SKEW_MS = 60_000;
 export const CHAT_LOCATION_MAX_ACCURACY_METERS = 50;
 export const CHAT_LOCATION_FRESH_REUSE_MS = 30_000;
 
+const LOCATION_INTENT_PATTERN =
+  /(?:현재\s*위치|현\s*위치|내\s*위치|지금\s*위치|여기(?:서|에서)?|지금\s*어디|나\s*어디|내가\s*어디|어디야|어디에\s*있|가는\s*길|길\s*안내|길\s*알려|길\s*찾|어떻게\s*가|어케\s*가|최단\s*경로|경로|빠른\s*길|편한\s*길|지름길|데려다|까지\s*(?:가|길|어떻게|얼마나|몇\s*분)|근처|가까운|주변|다음\s*(?:수업|강의))/;
+
+/**
+ * 지도를 거치지 않고 첫 채팅에서 바로 위치 권한을 요청할 만한
+ * 길안내·현재 위치·다음 수업 관련 질문인지 판별한다.
+ */
+export function shouldRequestLocationForChatQuery(rawText: string): boolean {
+  const text = rawText.trim();
+  if (!text) return false;
+  return LOCATION_INTENT_PATTERN.test(text);
+}
+
 export interface RawLocationFix {
   lat: number;
   lng: number;
@@ -29,7 +42,8 @@ export function isFreshLocationForReuse(
 /**
  * 백엔드 채팅 API(`POST /api/v1/conversations/{id}/messages`)의 `location` 바디를 만든다.
  * - `capturedAt`은 120초 이내(미래 시계 오차 60초 이내)만 허용한다.
- * - `accuracyMeters`가 50m를 초과하면 백엔드에서 버리므로 생략(`null`)한다.
+ * - `accuracyMeters`가 50m를 초과해도 그대로 전달해 백엔드가 `NOT_PROVIDED` 대신
+ *   `LOW_ACCURACY`("현재 위치의 정확도가 낮아...")로 정확한 이유를 안내할 수 있게 한다.
  */
 export function buildChatUserLocation(
   fix: RawLocationFix | null,
@@ -60,9 +74,7 @@ export function buildChatUserLocation(
 
   if (
     accuracyMeters !== null &&
-    (!Number.isFinite(accuracyMeters) ||
-      accuracyMeters < 0 ||
-      accuracyMeters > CHAT_LOCATION_MAX_ACCURACY_METERS)
+    (!Number.isFinite(accuracyMeters) || accuracyMeters < 0)
   ) {
     return null;
   }
