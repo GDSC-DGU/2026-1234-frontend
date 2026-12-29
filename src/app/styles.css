@@ -954,8 +954,13 @@ button {
   color: #666;
 }
 
+.artifact-pick-hint {
+  min-width: 0;
+}
+
 .artifact-pick-buttons {
   display: flex;
+  flex-shrink: 0;
   gap: 6px;
 }
 
@@ -967,6 +972,7 @@ button {
   color: #444;
   font-size: 11px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .pick-pill.active {

@@ -20,7 +20,7 @@ import {
   isNearPoint,
   LABEL_HIDE_ZOOM,
   MAX_FIT_ZOOM,
-  splitPolylineAtPoint,
+  splitPolylineWithLiveProgress,
   toLatLng,
 } from './map2dGeometry';
 import {
@@ -276,7 +276,17 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
           passedPts = seg.points;
           remainingPts = [];
         } else if (seg.index === activeSegment.index) {
-          const split = splitPolylineAtPoint(seg.points, activeStep.position);
+          const liveTarget =
+            !seg.indoor &&
+            userLocationStatus === 'active' &&
+            userLocationPosition
+              ? userLocationPosition
+              : null;
+          const split = splitPolylineWithLiveProgress(
+            seg.points,
+            activeStep.position,
+            liveTarget
+          );
           passedPts = split.passed;
           remainingPts = split.remaining;
         }
@@ -347,7 +357,7 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = (props) => {
     }
     // activeStep/activeSegment는 routeResult와 activeStepIndex에서 파생된다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routeResult, activeStepIndex]);
+  }, [routeResult, activeStepIndex, userLocationPosition, userLocationStatus]);
 
   // 5. 라벨 / 핀 마커
   useEffect(() => {

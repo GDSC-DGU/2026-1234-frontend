@@ -154,7 +154,7 @@ describe('routeTracking', () => {
     expect(isNearRouteDestination({ x: 1000, y: 2000 }, route)).toBe(false);
   });
 
-  it('현재 위치 출발·정확도 30m 이하·쿨다운 충족·35m 이상 이탈일 때만 자동 재탐색을 허용한다', () => {
+  it('현재 위치 출발·정확도 50m 이하·쿨다운 충족·실외 단계·오차 이상 이탈일 때만 자동 재탐색을 허용한다', () => {
     const base = {
       isTrackingCurrentLocation: true,
       isInsideCampus: true,
@@ -164,9 +164,29 @@ describe('routeTracking', () => {
       lastRerouteAtMs: 100_000 - REROUTE_COOLDOWN_MS,
       offRouteDistanceMeters: OFF_ROUTE_THRESHOLD_METERS,
       isNearDestination: false,
+      isViewingIndoorStep: false,
     };
 
     expect(shouldTriggerOffRouteReroute(base)).toBe(true);
+    // 정확도가 42m여도 이탈 거리가 45m로 오차보다 크면 재탐색 허용, 40m면 보류
+    expect(
+      shouldTriggerOffRouteReroute({
+        ...base,
+        accuracyMeters: 42,
+        offRouteDistanceMeters: 45,
+      })
+    ).toBe(true);
+    expect(
+      shouldTriggerOffRouteReroute({
+        ...base,
+        accuracyMeters: 42,
+        offRouteDistanceMeters: 40,
+      })
+    ).toBe(false);
+    // 실내 단계 평면도를 보고 있을 때는 자동 재탐색을 막는다
+    expect(
+      shouldTriggerOffRouteReroute({ ...base, isViewingIndoorStep: true })
+    ).toBe(false);
     expect(
       shouldTriggerOffRouteReroute({ ...base, isTrackingCurrentLocation: false })
     ).toBe(false);

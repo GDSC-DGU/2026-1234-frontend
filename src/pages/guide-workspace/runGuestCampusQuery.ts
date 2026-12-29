@@ -147,15 +147,16 @@ export async function runGuestCampusQuery(
         isLiveOrigin = Boolean(resolvedFrom);
       } else if (intent.fromQuery) {
         resolvedFrom = await resolvePlaceByQuery(intent.fromQuery);
-      } else if (fromPlace) {
-        resolvedFrom = fromPlace;
       } else {
+        // 출발지가 생략된 새 질의에서는 이전 경로의 fromPlace보다 현재 위치를 최우선으로 사용한다.
         const currentLocOrigin = await mapNav.resolveCurrentLocationPlace({
           requestIfPrompt: true,
         });
         if (currentLocOrigin) {
           resolvedFrom = currentLocOrigin;
           isLiveOrigin = true;
+        } else if (fromPlace) {
+          resolvedFrom = fromPlace;
         } else {
           usedDefaultOrigin = true;
           resolvedFrom = await resolvePlaceByQuery('정문');

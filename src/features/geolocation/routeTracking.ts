@@ -5,8 +5,8 @@ import {
   metersToMapPixels,
 } from './campusCoords';
 
-/** 실내 GPS 튐으로 인한 오작동을 막기 위해 30m 이하 정확도에서만 자동 추적을 활성화한다. */
-export const LIVE_TRACKING_MAX_ACCURACY_METERS = 30;
+/** 실외 건물 밀집 구간 보행을 고려해 백엔드 기준과 동일한 50m 이하 정확도까지 자동 추적을 허용한다. */
+export const LIVE_TRACKING_MAX_ACCURACY_METERS = 50;
 /** 다음 실외 안내 단계 좌표에서 22m 이내로 접근하면 단계를 자동 진행한다. */
 export const STEP_ADVANCE_RADIUS_METERS = 22;
 /** 경로선에서 30m 이내로 따라 걷는 중 현재 단계보다 앞선 단계에 더 가까워지면 자동 진행한다. */
@@ -123,7 +123,8 @@ export function findAutoAdvanceStepIndex(
   point: Point,
   route: RouteResponse,
   currentStepIndex: number,
-  mapSize: MapSize = CAMPUS_BASE_MAP_SIZE
+  mapSize: MapSize = CAMPUS_BASE_MAP_SIZE,
+  accuracyMeters?: number | null
 ): number | null {
   if (currentStepIndex >= route.steps.length - 1) return null;
   const radiusPx = metersToMapPixels(STEP_ADVANCE_RADIUS_METERS, mapSize);
@@ -132,7 +133,7 @@ export function findAutoAdvanceStepIndex(
   let bestDirectIndex: number | null = null;
   let bestDirectDistPx = Number.POSITIVE_INFINITY;
 
-  // 2) 경로선을 따라 이동 중(이탈 30m 이내) 현재 단계보다 앞선 단계에 더 가까워진 경우
+  // 2) 경로선을 따라 이동 중(이탈 허용치 = max(30m, 현재 GPS 오차)) 현재 단계보다 앞선 단계에 더 가까워진 경우
   const currentStep = route.steps[currentStepIndex];
   const distToCurrentPx = currentStep
     ? Math.hypot(
@@ -141,9 +142,14 @@ export function findAutoAdvanceStepIndex(
       )
     : Number.POSITIVE_INFINITY;
   const outdoorRouteDistM = distanceToOutdoorRouteMeters(point, route, mapSize);
+  const progressToleranceM =
+    accuracyMeters !== null &&
+    accuracyMeters !== undefined &&
+    Number.isFinite(accuracyMeters)
+      ? Math.max(ON_ROUTE_PROGRESS_TOLERANCE_METERS, accuracyMeters)
+      : ON_ROUTE_PROGRESS_TOLERANCE_METERS;
   const isFollowingRoute =
-    outdoorRouteDistM !== null &&
-    outdoorRouteDistM <= ON_ROUTE_PROGRESS_TOLERANCE_METERS;
+    outdoorRouteDistM !== null && outdoorRouteDistM <= progressToleranceM;
 
   let bestForwardIndex: number | null = null;
   let bestForwardDistPx = distToCurrentPx;
@@ -177,6 +183,7 @@ export interface OffRouteRerouteCheck {
   lastRerouteAtMs: number;
   offRouteDistanceMeters: number | null;
   isNearDestination: boolean;
+  isViewingIndoorStep?: boolean;
 }
 
 export function shouldTriggerOffRouteReroute(
@@ -186,6 +193,7 @@ export function shouldTriggerOffRouteReroute(
   if (!params.isInsideCampus) return false;
   if (params.isRouteLoading) return false;
   if (params.isNearDestination) return false;
+  if (params.isViewingIndoorStep) return false;
   if (
     params.accuracyMeters === null ||
     !Number.isFinite(params.accuracyMeters) ||
@@ -202,5 +210,10 @@ export function shouldTriggerOffRouteReroute(
   ) {
     return false;
   }
-  return params.offRouteDistanceMeters >= OFF_ROUTE_THRESHOLD_METERS;
+  // 오차 반경보다 확실히 더 벗어났을 때만 재탐색해 GPS 튐 오발을 줄인다.
+  const effectiveThreshold = Math.max(
+    OFF_ROUTE_THRESHOLD_METERS,
+    params.accuracyMeters
+  );
+  return params.offRouteDistanceMeters >= effectiveThreshold;
 }
