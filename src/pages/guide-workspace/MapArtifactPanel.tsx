@@ -212,7 +212,9 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
                     mapPickTarget === 'FROM' ? '출발지' : '도착지'
                   }가 지정됩니다.`
                 : userLocation.isInsideCampus && currentLocationPlace
-                ? `현재 위치(${currentLocationPlace.name} 인근) 기준 · 도착지를 고르면 바로 안내해요.`
+                ? routeResult
+                  ? `현재 위치 · ${currentLocationPlace.name} 인근`
+                  : `현재 위치(${currentLocationPlace.name} 인근) 기준 · 도착지를 고르면 바로 안내해요.`
                 : '지도에서 건물을 누르거나 출발·도착을 찍어보세요.'}
             </span>
             <div className="artifact-pick-buttons">
