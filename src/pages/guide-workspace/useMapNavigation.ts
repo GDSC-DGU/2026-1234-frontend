@@ -3,6 +3,18 @@ import {
   createId,
   formatRouteReply,
 } from '../../features/chat-assistant/chatReplyFormatters';
+import {
+  isInsideCampusMap,
+  wgs84ToMapPixel,
+} from '../../features/geolocation/campusCoords';
+import {
+  distanceToOutdoorRouteMeters,
+  findAutoAdvanceStepIndex,
+  isNearRouteDestination,
+  isNearRouteStart,
+  LIVE_TRACKING_MAX_ACCURACY_METERS,
+  shouldTriggerOffRouteReroute,
+} from '../../features/geolocation/routeTracking';
 import { useUserLocation } from '../../features/geolocation/useUserLocation';
 import {
   ApiClientError,
@@ -21,6 +33,7 @@ import type {
   BuildingDetailResponse,
   MapInfoResponse,
   PlaceSummary,
+  Point,
   RouteMode,
   RouteResponse,
 } from '../../shared/types/api';
@@ -96,17 +109,52 @@ export function useMapNavigation({
   const [mockLandmarks, setMockLandmarks] = useState<PlaceSummary[]>([]);
   const [currentLocationPlace, setCurrentLocationPlace] =
     useState<PlaceSummary | null>(null);
+  const [liveTrackingNotice, setLiveTrackingNotice] = useState<string | null>(
+    null
+  );
 
   const userLocation = useUserLocation(mapInfo);
 
   const requestIdRef = useRef(0);
   const locPlaceReqIdRef = useRef(0);
+  const isLiveRouteOriginRef = useRef(false);
+  const lastRerouteAtRef = useRef(0);
+  const lastTrackedPosRef = useRef<Point | null>(null);
+  const rerouteNoticeTimerRef = useRef<number | null>(null);
   const lastResolvedLocRef = useRef<{
     x: number;
     y: number;
     useMock: boolean;
     place: PlaceSummary;
   } | null>(null);
+
+  const clearLiveTrackingNotice = useCallback(() => {
+    if (rerouteNoticeTimerRef.current !== null) {
+      window.clearTimeout(rerouteNoticeTimerRef.current);
+      rerouteNoticeTimerRef.current = null;
+    }
+    setLiveTrackingNotice(null);
+  }, []);
+
+  const showLiveTrackingNotice = useCallback(
+    (message: string) => {
+      clearLiveTrackingNotice();
+      setLiveTrackingNotice(message);
+      rerouteNoticeTimerRef.current = window.setTimeout(() => {
+        rerouteNoticeTimerRef.current = null;
+        setLiveTrackingNotice(null);
+      }, 3500);
+    },
+    [clearLiveTrackingNotice]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (rerouteNoticeTimerRef.current !== null) {
+        window.clearTimeout(rerouteNoticeTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!userLocation.isInsideCampus || !userLocation.pixelPosition) {
@@ -148,12 +196,32 @@ export function useMapNavigation({
       });
   }, [userLocation.isInsideCampus, userLocation.pixelPosition, useMock]);
 
-  const resolveCurrentLocationPlace =
-    useCallback(async (): Promise<PlaceSummary | null> => {
-      if (!userLocation.isInsideCampus || !userLocation.pixelPosition) {
-        return null;
+  const resolveCurrentLocationPlace = useCallback(
+    async (options?: {
+      requestIfPrompt?: boolean;
+    }): Promise<PlaceSummary | null> => {
+      let pos: Point | null =
+        userLocation.isInsideCampus && userLocation.pixelPosition
+          ? userLocation.pixelPosition
+          : null;
+
+      if (!pos && options?.requestIfPrompt) {
+        const fresh = await userLocation.getFreshChatLocation({
+          requestIfPrompt: true,
+        });
+        if (fresh) {
+          const candidate = wgs84ToMapPixel(
+            { lat: fresh.lat, lng: fresh.lng },
+            mapInfo
+          );
+          if (isInsideCampusMap(candidate, mapInfo)) {
+            pos = candidate;
+          }
+        }
       }
-      const pos = userLocation.pixelPosition;
+
+      if (!pos) return null;
+
       const prev = lastResolvedLocRef.current;
       if (
         prev &&
@@ -169,19 +237,26 @@ export function useMapNavigation({
           y: Math.round(pos.y),
           floor: 0,
         });
-        if (reqId !== locPlaceReqIdRef.current) return null;
-        lastResolvedLocRef.current = {
-          x: pos.x,
-          y: pos.y,
-          useMock,
-          place: res.place,
-        };
-        setCurrentLocationPlace(res.place);
+        if (reqId === locPlaceReqIdRef.current) {
+          lastResolvedLocRef.current = {
+            x: pos.x,
+            y: pos.y,
+            useMock,
+            place: res.place,
+          };
+          setCurrentLocationPlace(res.place);
+        }
         return res.place;
       } catch {
         return null;
       }
-    }, [userLocation.isInsideCampus, userLocation.pixelPosition, useMock]);
+    },
+    [
+      mapInfo,
+      userLocation,
+      useMock,
+    ]
+  );
 
   useEffect(() => {
     if (!useMock) {
@@ -219,11 +294,14 @@ export function useMapNavigation({
 
   const clearNavigationView = useCallback(() => {
     requestIdRef.current += 1;
+    isLiveRouteOriginRef.current = false;
+    lastTrackedPosRef.current = null;
+    clearLiveTrackingNotice();
     setIsRouteLoading(false);
     clearRouteSelection();
     setRouteResult(null);
     setSelectedBuilding(null);
-  }, [clearRouteSelection]);
+  }, [clearLiveTrackingNotice, clearRouteSelection]);
 
   const loadMapAndBuildings = useCallback(async () => {
     setRouteServerError(false);
@@ -299,9 +377,12 @@ export function useMapNavigation({
     nextAvoidRoad: boolean,
     nextAvoidStairs: boolean,
     usedDefaultOrigin = false,
-    autoOpenArtifact = true
+    autoOpenArtifact = true,
+    isLiveOrigin = false
   ) => {
     const reqId = ++requestIdRef.current;
+    isLiveRouteOriginRef.current = isLiveOrigin;
+    lastTrackedPosRef.current = null;
     setIsRouteLoading(true);
     setArtifactError(null);
     try {
@@ -413,6 +494,16 @@ export function useMapNavigation({
     ) {
       requestIdRef.current += 1;
       setIsRouteLoading(false);
+      isLiveRouteOriginRef.current = Boolean(
+        userLocation.isInsideCampus &&
+          userLocation.pixelPosition &&
+          isNearRouteStart(
+            userLocation.pixelPosition,
+            payload.routeResult,
+            mapInfo
+          )
+      );
+      lastTrackedPosRef.current = null;
       applyRouteState(
         payload.fromPlace,
         payload.toPlace,
@@ -471,11 +562,13 @@ export function useMapNavigation({
 
   const applyEndpointSelection = async (
     place: PlaceSummary,
-    target: 'FROM' | 'TO'
+    target: 'FROM' | 'TO',
+    options?: { isLiveOrigin?: boolean }
   ) => {
     let nextFrom = target === 'FROM' ? place : fromPlace;
     const nextTo = target === 'TO' ? place : toPlace;
     if (target === 'FROM') {
+      isLiveRouteOriginRef.current = Boolean(options?.isLiveOrigin);
       setFromPlace(place);
     } else {
       setToPlace(place);
@@ -485,13 +578,24 @@ export function useMapNavigation({
         if (reqSnapshot !== requestIdRef.current) return;
         if (locOrigin) {
           nextFrom = locOrigin;
+          isLiveRouteOriginRef.current = true;
           setFromPlace(locOrigin);
         }
       }
     }
 
     if (nextFrom && nextTo) {
-      await runRouteAndAnnounce(nextFrom, nextTo, mode, avoidRoad, avoidStairs);
+      lastTrackedPosRef.current = null;
+      await runRouteAndAnnounce(
+        nextFrom,
+        nextTo,
+        mode,
+        avoidRoad,
+        avoidStairs,
+        false,
+        true,
+        isLiveRouteOriginRef.current
+      );
     } else {
       appendAssistantMessage(
         `'${place.name}'을(를) ${
@@ -515,10 +619,12 @@ export function useMapNavigation({
       setArtifactError('현재 위치 인근 장소를 찾지 못했어요.');
       return;
     }
-    await applyEndpointSelection(locOrigin, 'FROM');
+    await applyEndpointSelection(locOrigin, 'FROM', { isLiveOrigin: true });
   };
 
   const handleSwapPlaces = async () => {
+    isLiveRouteOriginRef.current = false;
+    lastTrackedPosRef.current = null;
     const { nextFrom, nextTo } = swapPlaces();
     if (nextFrom && nextTo) {
       await runRouteAndAnnounce(nextFrom, nextTo, mode, avoidRoad, avoidStairs);
@@ -661,6 +767,12 @@ export function useMapNavigation({
       avoidRoad: false,
       avoidStairs: options.avoidStairs,
     };
+    isLiveRouteOriginRef.current = Boolean(
+      userLocation.isInsideCampus &&
+        userLocation.pixelPosition &&
+        isNearRouteStart(userLocation.pixelPosition, info.route, mapInfo)
+    );
+    lastTrackedPosRef.current = null;
     registerArtifact(payload);
     applyRouteState(
       from,
@@ -678,11 +790,131 @@ export function useMapNavigation({
     return payload;
   };
 
+  // 위치 이동 시 자동 단계 진행(15m 이내) 및 현재 위치 출발 경로 이탈 시 자동 재탐색(35m 이상, 정확도 30m 이하)
+  useEffect(() => {
+    if (
+      !routeResult ||
+      !toPlace ||
+      !userLocation.isInsideCampus ||
+      !userLocation.pixelPosition
+    ) {
+      return;
+    }
+    if (
+      userLocation.accuracyMeters === null ||
+      userLocation.accuracyMeters > LIVE_TRACKING_MAX_ACCURACY_METERS
+    ) {
+      return;
+    }
+
+    const pos = userLocation.pixelPosition;
+    const prevPos = lastTrackedPosRef.current;
+    if (prevPos && prevPos.x === pos.x && prevPos.y === pos.y) {
+      return;
+    }
+    lastTrackedPosRef.current = pos;
+
+    const currentStepIdx = useRouteUiStore.getState().activeStepIndex ?? 0;
+    const nextStepIdx = findAutoAdvanceStepIndex(
+      pos,
+      routeResult,
+      currentStepIdx,
+      mapInfo
+    );
+    if (nextStepIdx !== null) {
+      setActiveStepIndex(nextStepIdx);
+    }
+
+    const offRouteDist = distanceToOutdoorRouteMeters(
+      pos,
+      routeResult,
+      mapInfo
+    );
+    const nearDest = isNearRouteDestination(pos, routeResult, mapInfo);
+    const nowMs = Date.now();
+    if (
+      !shouldTriggerOffRouteReroute({
+        isTrackingCurrentLocation: isLiveRouteOriginRef.current,
+        isInsideCampus: userLocation.isInsideCampus,
+        accuracyMeters: userLocation.accuracyMeters,
+        isRouteLoading,
+        nowMs,
+        lastRerouteAtMs: lastRerouteAtRef.current,
+        offRouteDistanceMeters: offRouteDist,
+        isNearDestination: nearDest,
+      })
+    ) {
+      return;
+    }
+
+    lastRerouteAtRef.current = nowMs;
+    const reqId = ++requestIdRef.current;
+    const targetTo = toPlace;
+    const currentFromId = routeResult.summary.from.id;
+
+    void (async () => {
+      const locOrigin = await resolveCurrentLocationPlace();
+      if (
+        reqId !== requestIdRef.current ||
+        !locOrigin ||
+        locOrigin.id === targetTo.id ||
+        locOrigin.id === currentFromId
+      ) {
+        return;
+      }
+
+      setIsRouteLoading(true);
+      setArtifactError(null);
+      try {
+        const res = await calculateRoute({
+          from: { placeId: locOrigin.id },
+          to: { placeId: targetTo.id },
+          options: {
+            mode,
+            avoidRoad,
+            avoidStairs,
+            compare: true,
+          },
+        });
+        if (reqId !== requestIdRef.current) return;
+        setFromPlace(locOrigin);
+        setRouteResult(res);
+        setActiveStepIndex(0);
+        setArtifactTitle(`${locOrigin.name} → ${targetTo.name}`);
+        showLiveTrackingNotice('현재 위치 기준으로 경로를 다시 안내했어요.');
+      } catch {
+        // 자동 재탐색 실패 시 기존 경로를 유지한다.
+      } finally {
+        if (reqId === requestIdRef.current) {
+          setIsRouteLoading(false);
+        }
+      }
+    })();
+  }, [
+    avoidRoad,
+    avoidStairs,
+    isRouteLoading,
+    mapInfo,
+    mode,
+    resolveCurrentLocationPlace,
+    routeResult,
+    setActiveStepIndex,
+    setArtifactError,
+    setArtifactTitle,
+    setFromPlace,
+    showLiveTrackingNotice,
+    toPlace,
+    userLocation.accuracyMeters,
+    userLocation.isInsideCampus,
+    userLocation.pixelPosition,
+  ]);
+
   return {
     mapInfo,
     buildings,
     landmarks,
     userLocation,
+    liveTrackingNotice,
     currentLocationPlace,
     resolveCurrentLocationPlace,
     isRouteLoading,
