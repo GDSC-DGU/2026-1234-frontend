@@ -237,14 +237,15 @@ export function useMapNavigation({
           y: Math.round(pos.y),
           floor: 0,
         });
-        if (reqId !== locPlaceReqIdRef.current) return null;
-        lastResolvedLocRef.current = {
-          x: pos.x,
-          y: pos.y,
-          useMock,
-          place: res.place,
-        };
-        setCurrentLocationPlace(res.place);
+        if (reqId === locPlaceReqIdRef.current) {
+          lastResolvedLocRef.current = {
+            x: pos.x,
+            y: pos.y,
+            useMock,
+            place: res.place,
+          };
+          setCurrentLocationPlace(res.place);
+        }
         return res.place;
       } catch {
         return null;
