@@ -117,6 +117,36 @@ describe('parseCampusQuery', () => {
         mode: undefined,
         avoidRoad: undefined,
       });
+
+      expect(
+        parseCampusQuery('여기서 혜화관 어떻게 가?', MOCK_BUILDINGS)
+      ).toEqual({
+        kind: 'ROUTE',
+        fromQuery: '여기',
+        toQuery: '혜화관',
+        mode: undefined,
+        avoidRoad: undefined,
+      });
+
+      expect(
+        parseCampusQuery('혜화관 어떻게 가나?', MOCK_BUILDINGS)
+      ).toEqual({
+        kind: 'ROUTE',
+        fromQuery: null,
+        toQuery: '혜화관',
+        mode: undefined,
+        avoidRoad: undefined,
+      });
+
+      expect(
+        parseCampusQuery('신공학관 어케 가?', MOCK_BUILDINGS)
+      ).toEqual({
+        kind: 'ROUTE',
+        fromQuery: null,
+        toQuery: '신공학관',
+        mode: undefined,
+        avoidRoad: undefined,
+      });
     });
   });
 
