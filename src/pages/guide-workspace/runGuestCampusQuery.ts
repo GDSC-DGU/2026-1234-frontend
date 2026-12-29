@@ -8,6 +8,7 @@ import {
   resolveBuildingByQuery,
   resolvePlaceByQuery,
 } from '../../features/chat-assistant/parseCampusQuery';
+import { isCurrentLocationPlaceQuery } from '../../features/geolocation/chatLocation';
 import {
   ApiClientError,
   fetchBuildingDetail,
@@ -133,16 +134,28 @@ export async function runGuestCampusQuery(
     try {
       let resolvedFrom: PlaceSummary | null = null;
       let usedDefaultOrigin = false;
+      let isLiveOrigin = false;
+      const wantsCurrentLocFrom = Boolean(
+        intent.fromQuery && isCurrentLocationPlaceQuery(intent.fromQuery)
+      );
 
       const resolvedToPromise = resolvePlaceByQuery(intent.toQuery);
-      if (intent.fromQuery) {
+      if (wantsCurrentLocFrom) {
+        resolvedFrom = await mapNav.resolveCurrentLocationPlace({
+          requestIfPrompt: true,
+        });
+        isLiveOrigin = Boolean(resolvedFrom);
+      } else if (intent.fromQuery) {
         resolvedFrom = await resolvePlaceByQuery(intent.fromQuery);
       } else if (fromPlace) {
         resolvedFrom = fromPlace;
       } else {
-        const currentLocOrigin = await mapNav.resolveCurrentLocationPlace();
+        const currentLocOrigin = await mapNav.resolveCurrentLocationPlace({
+          requestIfPrompt: true,
+        });
         if (currentLocOrigin) {
           resolvedFrom = currentLocOrigin;
+          isLiveOrigin = true;
         } else {
           usedDefaultOrigin = true;
           resolvedFrom = await resolvePlaceByQuery('정문');
@@ -150,6 +163,19 @@ export async function runGuestCampusQuery(
       }
       const resolvedTo = await resolvedToPromise;
       if (isStale()) return;
+
+      if (wantsCurrentLocFrom && !resolvedFrom) {
+        appendAssistantMessage(
+          '현재 위치를 확인할 수 없어요. 브라우저 위치 권한을 허용하거나 출발할 장소(예: 정문)를 함께 알려주세요.',
+          {
+            isError: true,
+            suggestions: (useMock ? MOCK_SUGGESTIONS : LIVE_SUGGESTIONS)
+              .slice(0, 2)
+              .map((s) => s.label),
+          }
+        );
+        return;
+      }
 
       if (!resolvedFrom || !resolvedTo) {
         const missing = !resolvedFrom
@@ -174,7 +200,8 @@ export async function runGuestCampusQuery(
         nextAvoidRoad,
         avoidStairs,
         usedDefaultOrigin,
-        !isMobileViewport()
+        !isMobileViewport(),
+        isLiveOrigin
       );
     } catch (err) {
       if (isStale()) return;
@@ -200,6 +227,35 @@ export async function runGuestCampusQuery(
 
   setIsLoading(true);
   try {
+    if (
+      isCurrentLocationPlaceQuery(intent.query) ||
+      /(?:현재\s*위치|현\s*위치|내\s*위치|지금\s*어디|나\s*어디|내가\s*어디|어디야)/.test(
+        text
+      )
+    ) {
+      const currentLoc = await mapNav.resolveCurrentLocationPlace({
+        requestIfPrompt: true,
+      });
+      if (isStale()) return;
+      if (currentLoc) {
+        appendAssistantMessage(
+          `현재 위치는 '${currentLoc.name}' 인근으로 확인돼요. 도착지를 말씀해 주시면 바로 길안내를 도와드릴게요!`,
+          {
+            suggestions: [
+              '현재 위치에서 혜화관 가는 길 알려줘',
+              '현재 위치에서 신공학관 가는 길 알려줘',
+            ],
+          }
+        );
+      } else {
+        appendAssistantMessage(
+          '현재 위치를 확인할 수 없어요. 브라우저 위치 권한을 허용하고 캠퍼스 안에서 다시 시도해 주세요.',
+          { isError: true }
+        );
+      }
+      return;
+    }
+
     const matchedBuilding = resolveBuildingByQuery(
       intent.query,
       mapNav.buildings

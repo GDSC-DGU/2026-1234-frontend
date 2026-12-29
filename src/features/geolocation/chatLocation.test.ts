@@ -5,6 +5,7 @@ import {
   CHAT_LOCATION_MAX_ACCURACY_METERS,
   CHAT_LOCATION_MAX_AGE_MS,
   CHAT_LOCATION_MAX_FUTURE_SKEW_MS,
+  isCurrentLocationPlaceQuery,
   isFreshLocationForReuse,
   shouldRequestLocationForChatQuery,
 } from './chatLocation';
@@ -193,5 +194,16 @@ describe('shouldRequestLocationForChatQuery', () => {
     expect(shouldRequestLocationForChatQuery('명진관 편의시설 알려줘')).toBe(
       false
     );
+  });
+});
+
+describe('isCurrentLocationPlaceQuery', () => {
+  it('현재 위치·여기 계열 표현만 true로 판별한다', () => {
+    expect(isCurrentLocationPlaceQuery('현재 위치')).toBe(true);
+    expect(isCurrentLocationPlaceQuery('현위치')).toBe(true);
+    expect(isCurrentLocationPlaceQuery('여기')).toBe(true);
+    expect(isCurrentLocationPlaceQuery('내 위치')).toBe(true);
+    expect(isCurrentLocationPlaceQuery('혜화관')).toBe(false);
+    expect(isCurrentLocationPlaceQuery('정문')).toBe(false);
   });
 });

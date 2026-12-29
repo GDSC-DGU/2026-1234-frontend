@@ -4,6 +4,10 @@ import {
   formatRouteReply,
 } from '../../features/chat-assistant/chatReplyFormatters';
 import {
+  isInsideCampusMap,
+  wgs84ToMapPixel,
+} from '../../features/geolocation/campusCoords';
+import {
   distanceToOutdoorRouteMeters,
   findAutoAdvanceStepIndex,
   isNearRouteDestination,
@@ -192,12 +196,32 @@ export function useMapNavigation({
       });
   }, [userLocation.isInsideCampus, userLocation.pixelPosition, useMock]);
 
-  const resolveCurrentLocationPlace =
-    useCallback(async (): Promise<PlaceSummary | null> => {
-      if (!userLocation.isInsideCampus || !userLocation.pixelPosition) {
-        return null;
+  const resolveCurrentLocationPlace = useCallback(
+    async (options?: {
+      requestIfPrompt?: boolean;
+    }): Promise<PlaceSummary | null> => {
+      let pos: Point | null =
+        userLocation.isInsideCampus && userLocation.pixelPosition
+          ? userLocation.pixelPosition
+          : null;
+
+      if (!pos && options?.requestIfPrompt) {
+        const fresh = await userLocation.getFreshChatLocation({
+          requestIfPrompt: true,
+        });
+        if (fresh) {
+          const candidate = wgs84ToMapPixel(
+            { lat: fresh.lat, lng: fresh.lng },
+            mapInfo
+          );
+          if (isInsideCampusMap(candidate, mapInfo)) {
+            pos = candidate;
+          }
+        }
       }
-      const pos = userLocation.pixelPosition;
+
+      if (!pos) return null;
+
       const prev = lastResolvedLocRef.current;
       if (
         prev &&
@@ -225,7 +249,13 @@ export function useMapNavigation({
       } catch {
         return null;
       }
-    }, [userLocation.isInsideCampus, userLocation.pixelPosition, useMock]);
+    },
+    [
+      mapInfo,
+      userLocation,
+      useMock,
+    ]
+  );
 
   useEffect(() => {
     if (!useMock) {
@@ -346,9 +376,12 @@ export function useMapNavigation({
     nextAvoidRoad: boolean,
     nextAvoidStairs: boolean,
     usedDefaultOrigin = false,
-    autoOpenArtifact = true
+    autoOpenArtifact = true,
+    isLiveOrigin = false
   ) => {
     const reqId = ++requestIdRef.current;
+    isLiveRouteOriginRef.current = isLiveOrigin;
+    lastTrackedPosRef.current = null;
     setIsRouteLoading(true);
     setArtifactError(null);
     try {
@@ -552,7 +585,16 @@ export function useMapNavigation({
 
     if (nextFrom && nextTo) {
       lastTrackedPosRef.current = null;
-      await runRouteAndAnnounce(nextFrom, nextTo, mode, avoidRoad, avoidStairs);
+      await runRouteAndAnnounce(
+        nextFrom,
+        nextTo,
+        mode,
+        avoidRoad,
+        avoidStairs,
+        false,
+        true,
+        isLiveRouteOriginRef.current
+      );
     } else {
       appendAssistantMessage(
         `'${place.name}'을(를) ${
