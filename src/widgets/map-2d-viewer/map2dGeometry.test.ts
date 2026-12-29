@@ -3,6 +3,7 @@ import {
   clampMapPixel,
   isNearPoint,
   splitPolylineAtPoint,
+  splitPolylineWithLiveProgress,
   toLatLng,
 } from './map2dGeometry';
 
@@ -52,6 +53,55 @@ describe('map2dGeometry', () => {
         { x: 50, y: 0 },
         { x: 100, y: 0 },
         { x: 100, y: 100 },
+      ],
+    });
+  });
+
+  it('splitPolylineWithLiveProgress는 파란 점이 경로 근처에서 앞쪽으로 진행했을 때만 실선을 확장한다', () => {
+    const line = [
+      { x: 0, y: 0 },
+      { x: 200, y: 0 },
+    ];
+
+    // 단계 지점(40)보다 파란 점(120, 오프셋 10px)이 앞쪽이면 파란 점까지 실선 확장
+    expect(
+      splitPolylineWithLiveProgress(line, { x: 40, y: 0 }, { x: 120, y: 10 }, 50)
+    ).toEqual({
+      passed: [
+        { x: 0, y: 0 },
+        { x: 120, y: 0 },
+      ],
+      remaining: [
+        { x: 120, y: 0 },
+        { x: 200, y: 0 },
+      ],
+    });
+
+    // 파란 점이 경로선에서 너무 멀면(80px > 50px) 단계 지점 기준 유지
+    expect(
+      splitPolylineWithLiveProgress(line, { x: 40, y: 0 }, { x: 120, y: 80 }, 50)
+    ).toEqual({
+      passed: [
+        { x: 0, y: 0 },
+        { x: 40, y: 0 },
+      ],
+      remaining: [
+        { x: 40, y: 0 },
+        { x: 200, y: 0 },
+      ],
+    });
+
+    // 사용자가 수동으로 앞선 단계(150)를 미리 보고 있을 때는 파란 점(80)으로 되돌리지 않음
+    expect(
+      splitPolylineWithLiveProgress(line, { x: 150, y: 0 }, { x: 80, y: 0 }, 50)
+    ).toEqual({
+      passed: [
+        { x: 0, y: 0 },
+        { x: 150, y: 0 },
+      ],
+      remaining: [
+        { x: 150, y: 0 },
+        { x: 200, y: 0 },
       ],
     });
   });

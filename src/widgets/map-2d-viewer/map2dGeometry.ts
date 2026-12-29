@@ -87,3 +87,70 @@ export function splitPolylineAtPoint(
 
   return { passed, remaining };
 }
+
+interface PolylineProjection {
+  distPx: number;
+  progressPx: number;
+}
+
+function projectPointOntoPolyline(
+  points: MapPoint[],
+  target: MapPoint
+): PolylineProjection {
+  let bestDistSq = Infinity;
+  let bestProgressPx = 0;
+  let accLengthPx = 0;
+
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const a = points[i];
+    const b = points[i + 1];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lenSq = dx * dx + dy * dy;
+    const segLen = Math.sqrt(lenSq);
+    const rawT =
+      lenSq > 0 ? ((target.x - a.x) * dx + (target.y - a.y) * dy) / lenSq : 0;
+    const t = Math.max(0, Math.min(1, rawT));
+    const px = a.x + t * dx;
+    const py = a.y + t * dy;
+    const distSq = (target.x - px) ** 2 + (target.y - py) ** 2;
+    if (distSq < bestDistSq) {
+      bestDistSq = distSq;
+      bestProgressPx = accLengthPx + segLen * t;
+    }
+    accLengthPx += segLen;
+  }
+
+  return {
+    distPx: Math.sqrt(bestDistSq),
+    progressPx: bestProgressPx,
+  };
+}
+
+/**
+ * 기본 단계 지점(stepTarget)으로 경로선을 분리하되,
+ * 실시간 위치(livePosition)가 경로선 근처(maxSnapDistancePx 이내)이고
+ * 현재 단계보다 더 앞쪽으로 진행했다면 파란 점 위치까지 온 길(실선)을 확장한다.
+ */
+export function splitPolylineWithLiveProgress(
+  points: MapPoint[],
+  stepTarget: MapPoint,
+  livePosition: MapPoint | null | undefined,
+  maxSnapDistancePx = 120
+): { passed: MapPoint[]; remaining: MapPoint[] } {
+  if (points.length < 2 || !livePosition) {
+    return splitPolylineAtPoint(points, stepTarget);
+  }
+
+  const stepProj = projectPointOntoPolyline(points, stepTarget);
+  const liveProj = projectPointOntoPolyline(points, livePosition);
+
+  if (
+    liveProj.distPx <= maxSnapDistancePx &&
+    liveProj.progressPx > stepProj.progressPx
+  ) {
+    return splitPolylineAtPoint(points, livePosition);
+  }
+
+  return splitPolylineAtPoint(points, stepTarget);
+}
