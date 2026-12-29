@@ -42,7 +42,8 @@ export function isFreshLocationForReuse(
 /**
  * 백엔드 채팅 API(`POST /api/v1/conversations/{id}/messages`)의 `location` 바디를 만든다.
  * - `capturedAt`은 120초 이내(미래 시계 오차 60초 이내)만 허용한다.
- * - `accuracyMeters`가 50m를 초과하면 백엔드에서 버리므로 생략(`null`)한다.
+ * - `accuracyMeters`가 50m를 초과해도 그대로 전달해 백엔드가 `NOT_PROVIDED` 대신
+ *   `LOW_ACCURACY`("현재 위치의 정확도가 낮아...")로 정확한 이유를 안내할 수 있게 한다.
  */
 export function buildChatUserLocation(
   fix: RawLocationFix | null,
@@ -73,9 +74,7 @@ export function buildChatUserLocation(
 
   if (
     accuracyMeters !== null &&
-    (!Number.isFinite(accuracyMeters) ||
-      accuracyMeters < 0 ||
-      accuracyMeters > CHAT_LOCATION_MAX_ACCURACY_METERS)
+    (!Number.isFinite(accuracyMeters) || accuracyMeters < 0)
   ) {
     return null;
   }

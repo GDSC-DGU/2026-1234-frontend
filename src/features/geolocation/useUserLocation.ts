@@ -10,6 +10,7 @@ import {
 } from './campusCoords';
 import {
   buildChatUserLocation,
+  CHAT_LOCATION_MAX_ACCURACY_METERS,
   isFreshLocationForReuse,
   type RawLocationFix,
 } from './chatLocation';
@@ -376,6 +377,10 @@ export function useUserLocation(mapSize: MapSize): UserLocationState {
       };
     }
 
+    const isLowAccuracy =
+      accuracyMeters !== null &&
+      accuracyMeters > CHAT_LOCATION_MAX_ACCURACY_METERS;
+
     return {
       pixelPosition: pt,
       accuracyPx:
@@ -384,7 +389,9 @@ export function useUserLocation(mapSize: MapSize): UserLocationState {
           : null,
       isInsideCampus: true,
       status: 'active' as UserLocationStatus,
-      statusMessage: null,
+      statusMessage: isLowAccuracy
+        ? `현재 위치 오차가 커요(약 ${Math.round(accuracyMeters)}m). 실내에서는 부정확할 수 있어요.`
+        : null,
     };
   }, [coords, mapSize, rawStatus, errorMessage, accuracyMeters]);
 

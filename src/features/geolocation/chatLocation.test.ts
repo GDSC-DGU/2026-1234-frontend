@@ -31,7 +31,7 @@ describe('buildChatUserLocation', () => {
     });
   });
 
-  it('정확히 120초 전·50m 오차는 허용하고, 초과하면 null을 반환한다', () => {
+  it('정확히 120초 전은 허용하고 초과하면 null을 반환하며, 50m 초과 오차는 백엔드 LOW_ACCURACY 판별을 위해 그대로 전달한다', () => {
     expect(
       buildChatUserLocation(
         {
@@ -61,7 +61,24 @@ describe('buildChatUserLocation', () => {
         {
           lat: 37.5582,
           lng: 127.0001,
-          accuracyMeters: CHAT_LOCATION_MAX_ACCURACY_METERS + 0.1,
+          accuracyMeters: CHAT_LOCATION_MAX_ACCURACY_METERS + 100,
+          capturedAtMs: NOW_MS,
+        },
+        NOW_MS
+      )
+    ).toEqual({
+      lat: 37.5582,
+      lng: 127.0001,
+      accuracyMeters: CHAT_LOCATION_MAX_ACCURACY_METERS + 100,
+      capturedAt: '2026-12-27T08:00:00.000Z',
+    });
+
+    expect(
+      buildChatUserLocation(
+        {
+          lat: 37.5582,
+          lng: 127.0001,
+          accuracyMeters: -1,
           capturedAtMs: NOW_MS,
         },
         NOW_MS
