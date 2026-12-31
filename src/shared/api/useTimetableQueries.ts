@@ -13,60 +13,73 @@ import {
 } from './timetableApi';
 import { queryClient, queryKeys } from './queryClient';
 
-export function invalidateTimetableAndNextCourse(): Promise<void[]> {
+export function invalidateTimetableAndNextCourse(
+  userId?: number | null
+): Promise<void[]> {
+  if (userId !== undefined) {
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.timetable(userId) }),
+      queryClient.invalidateQueries({ queryKey: ['nextCourse', userId] }),
+      queryClient.invalidateQueries({
+        queryKey: ['timetableTransfers', userId],
+      }),
+    ]);
+  }
   return Promise.all([
-    queryClient.invalidateQueries({ queryKey: queryKeys.timetable() }),
+    queryClient.invalidateQueries({ queryKey: ['timetable'] }),
     queryClient.invalidateQueries({ queryKey: ['nextCourse'] }),
     queryClient.invalidateQueries({ queryKey: ['timetableTransfers'] }),
   ]);
 }
 
-export function useTimetableQuery(enabled: boolean) {
+export function useTimetableQuery(userId: number | null, enabled = true) {
   return useQuery({
-    queryKey: queryKeys.timetable(),
+    queryKey: queryKeys.timetable(userId),
     queryFn: () => fetchMyTimetable(),
-    enabled,
+    enabled: enabled && userId !== null,
   });
 }
 
 export function useNextCourseQuery(
+  userId: number | null,
   params: {
     fromPlaceId?: number;
     mode: RouteMode;
     avoidStairs: boolean;
   },
-  enabled: boolean
+  enabled = true
 ) {
   return useQuery({
-    queryKey: queryKeys.nextCourse(params),
+    queryKey: queryKeys.nextCourse(userId, params),
     queryFn: () => fetchNextCourse(params),
-    enabled,
+    enabled: enabled && userId !== null,
     staleTime: 60_000,
   });
 }
 
 export function useTimetableTransfersQuery(
+  userId: number | null,
   avoidStairs: boolean,
-  enabled: boolean
+  enabled = true
 ) {
   return useQuery({
-    queryKey: queryKeys.timetableTransfers(avoidStairs),
+    queryKey: queryKeys.timetableTransfers(userId, avoidStairs),
     queryFn: () => fetchMyTransfers({ avoidStairs }),
-    enabled,
+    enabled: enabled && userId !== null,
     staleTime: 60_000,
   });
 }
 
-export function useCreateCourseMutation() {
+export function useCreateCourseMutation(userId: number | null) {
   return useMutation({
     mutationFn: (payload: CourseInput) => createTimetableCourse(payload),
     onSuccess: () => {
-      void invalidateTimetableAndNextCourse();
+      void invalidateTimetableAndNextCourse(userId);
     },
   });
 }
 
-export function useUpdateCourseMutation() {
+export function useUpdateCourseMutation(userId: number | null) {
   return useMutation({
     mutationFn: ({
       courseId,
@@ -76,35 +89,46 @@ export function useUpdateCourseMutation() {
       payload: CourseInput;
     }) => updateTimetableCourse(courseId, payload),
     onSuccess: () => {
-      void invalidateTimetableAndNextCourse();
+      void invalidateTimetableAndNextCourse(userId);
     },
   });
 }
 
-export function useDeleteCourseMutation() {
+export function useDeleteCourseMutation(userId: number | null) {
   return useMutation({
     mutationFn: (courseId: number) => deleteTimetableCourse(courseId),
     onSuccess: () => {
-      void invalidateTimetableAndNextCourse();
+      void invalidateTimetableAndNextCourse(userId);
     },
   });
 }
 
-export function useClearTimetableMutation() {
+export function useClearTimetableMutation(userId: number | null) {
   return useMutation({
     mutationFn: async () => {
       const ownerUid = getCurrentFirebaseUser()?.uid ?? null;
       await clearMyTimetable();
-      return ownerUid;
+      return { ownerUid, userId };
     },
-    onSuccess: (ownerUid) => {
-      if (!ownerUid || getCurrentFirebaseUser()?.uid !== ownerUid) return;
-      queryClient.setQueryData<TimetableResponse>(queryKeys.timetable(), {
-        courses: [],
-        updatedAt: null,
+    onSuccess: ({ ownerUid, userId: ownerUserId }) => {
+      if (
+        ownerUserId === null ||
+        !ownerUid ||
+        getCurrentFirebaseUser()?.uid !== ownerUid
+      ) {
+        return;
+      }
+      queryClient.setQueryData<TimetableResponse>(
+        queryKeys.timetable(ownerUserId),
+        {
+          courses: [],
+          updatedAt: null,
+        }
+      );
+      queryClient.removeQueries({ queryKey: ['nextCourse', ownerUserId] });
+      queryClient.removeQueries({
+        queryKey: ['timetableTransfers', ownerUserId],
       });
-      queryClient.removeQueries({ queryKey: ['nextCourse'] });
-      queryClient.removeQueries({ queryKey: ['timetableTransfers'] });
     },
   });
 }

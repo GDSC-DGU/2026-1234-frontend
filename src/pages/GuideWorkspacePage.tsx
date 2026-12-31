@@ -303,6 +303,7 @@ export const GuideWorkspacePage: React.FC = () => {
         isLoadingConversation={chat.isLoadingConversation}
         isDeletingActiveConversation={chat.isDeletingActiveConversation}
         useMock={useMock}
+        currentUserId={auth.currentUser?.id ?? null}
         isAuthenticated={auth.currentUser !== null}
         authLoading={auth.authLoading}
         authError={auth.authError}
@@ -388,6 +389,7 @@ export const GuideWorkspacePage: React.FC = () => {
 
               {artifact === 'timetable' && (
                 <TimetablePanel
+                  currentUserId={auth.currentUser?.id ?? null}
                   isAuthenticated={auth.currentUser !== null}
                   authLoading={auth.authLoading}
                   buildings={mapNav.buildings}
@@ -434,6 +436,7 @@ export const GuideWorkspacePage: React.FC = () => {
 
               {artifact === 'mypage' && (
                 <MyPagePanel
+                  currentUserId={auth.currentUser?.id ?? null}
                   isAuthenticated={auth.currentUser !== null}
                   displayName={
                     auth.currentUser?.name ||

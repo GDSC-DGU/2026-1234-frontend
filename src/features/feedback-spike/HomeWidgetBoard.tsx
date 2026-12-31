@@ -21,6 +21,7 @@ import {
 } from './useSavedItemsStore';
 
 interface HomeWidgetBoardProps {
+  currentUserId: number | null;
   isAuthenticated: boolean;
   authLoading: boolean;
   authError: string | null;
@@ -82,6 +83,7 @@ function readFreshmanProgress(): number {
 }
 
 export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
+  currentUserId,
   isAuthenticated,
   authLoading,
   authError,
@@ -109,6 +111,7 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
   const isCafeteriaVisible = visibleWidgets.includes('cafeteria');
 
   const timetableQuery = useTimetableQuery(
+    currentUserId,
     isAuthenticated && isTimetableVisible
   );
   const cafeteriaQuery = useTodayCafeteriaQuery(isCafeteriaVisible);

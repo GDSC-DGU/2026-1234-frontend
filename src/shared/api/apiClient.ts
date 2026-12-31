@@ -107,7 +107,15 @@ async function requestJson<T>(
     throw new ApiClientError(response.status, code, debugMsg);
   }
 
-  return (await response.json()) as T;
+  try {
+    return (await response.json()) as T;
+  } catch (err) {
+    throw new ApiClientError(
+      response.status,
+      'INTERNAL_ERROR',
+      err instanceof Error ? err.message : 'Invalid JSON response'
+    );
+  }
 }
 
 // 1. GET /map

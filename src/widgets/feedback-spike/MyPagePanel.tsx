@@ -13,6 +13,7 @@ import type { NavSectionKey } from '../../shared/types/ui';
 import { Icon } from '../../shared/ui/Icon';
 
 interface MyPagePanelProps {
+  currentUserId: number | null;
   isAuthenticated: boolean;
   displayName: string;
   isChatCollapsed?: boolean;
@@ -103,6 +104,7 @@ function loadHomeProfile(): MyHomeProfile {
 }
 
 export const MyPagePanel: React.FC<MyPagePanelProps> = ({
+  currentUserId,
   isAuthenticated,
   displayName,
   isChatCollapsed = false,
@@ -120,7 +122,7 @@ export const MyPagePanel: React.FC<MyPagePanelProps> = ({
   const setMascotId = useMascotStore((s) => s.setMascotId);
   const cycleMascot = useMascotStore((s) => s.cycleMascot);
   const mascot = getMascotMeta(mascotId);
-  const timetableQuery = useTimetableQuery(isAuthenticated);
+  const timetableQuery = useTimetableQuery(currentUserId, isAuthenticated);
   const courseCount = isAuthenticated
     ? (timetableQuery.data?.courses.length ?? 0)
     : 0;

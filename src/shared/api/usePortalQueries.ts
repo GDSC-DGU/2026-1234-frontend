@@ -63,16 +63,17 @@ export function restoreConversationIfPresent(
 interface DeleteConversationContext {
   snapshot?: RemovedConversationSnapshot;
   ownerUid: string | null;
+  userId: number | null;
 }
 
-export function useConversationsQuery(enabled: boolean) {
+export function useConversationsQuery(userId: number | null) {
   return useQuery({
-    queryKey: queryKeys.conversations(),
+    queryKey: queryKeys.conversations(userId),
     queryFn: async () => {
       const res = await fetchConversations();
       return res.items;
     },
-    enabled,
+    enabled: userId !== null,
   });
 }
 
@@ -93,19 +94,25 @@ export function useTodayCafeteriaQuery(enabled = true) {
   });
 }
 
-export function useDeleteConversationMutation() {
+export function useDeleteConversationMutation(userId: number | null) {
   return useMutation({
     mutationKey: DELETE_CONVERSATION_MUTATION_KEY,
     mutationFn: (convId: number) => deleteConversation(convId),
     onMutate: async (convId): Promise<DeleteConversationContext> => {
       const ownerUid = getCurrentFirebaseUser()?.uid ?? null;
-      await queryClient.cancelQueries({ queryKey: queryKeys.conversations() });
-      if (!ownerUid || getCurrentFirebaseUser()?.uid !== ownerUid) {
-        return { ownerUid };
+      await queryClient.cancelQueries({
+        queryKey: queryKeys.conversations(userId),
+      });
+      if (
+        userId === null ||
+        !ownerUid ||
+        getCurrentFirebaseUser()?.uid !== ownerUid
+      ) {
+        return { ownerUid, userId };
       }
       let snapshot: RemovedConversationSnapshot | undefined;
       queryClient.setQueryData<ConversationSummary[]>(
-        queryKeys.conversations(),
+        queryKeys.conversations(userId),
         (prev) => {
           if (!prev) return prev;
           const result = removeConversationFromCache(prev, convId);
@@ -113,7 +120,7 @@ export function useDeleteConversationMutation() {
           return result.next;
         }
       );
-      return { snapshot, ownerUid };
+      return { snapshot, ownerUid, userId };
     },
     onError: (err, _convId, context) => {
       if (
@@ -122,7 +129,7 @@ export function useDeleteConversationMutation() {
       ) {
         return;
       }
-      if (!context?.snapshot) return;
+      if (!context?.snapshot || context.userId === null) return;
       if (
         !context.ownerUid ||
         getCurrentFirebaseUser()?.uid !== context.ownerUid
@@ -130,13 +137,14 @@ export function useDeleteConversationMutation() {
         return;
       }
       queryClient.setQueryData<ConversationSummary[]>(
-        queryKeys.conversations(),
+        queryKeys.conversations(context.userId),
         (prev) => restoreConversationIfPresent(prev, context.snapshot!)
       );
     },
     onSettled: (_data, _error, _convId, context) => {
       if (
         !context?.ownerUid ||
+        context.userId === null ||
         getCurrentFirebaseUser()?.uid !== context.ownerUid
       ) {
         return;
@@ -147,16 +155,20 @@ export function useDeleteConversationMutation() {
         }) <= 1
       ) {
         void queryClient.invalidateQueries({
-          queryKey: queryKeys.conversations(),
+          queryKey: queryKeys.conversations(context.userId),
         });
       }
     },
   });
 }
 
-export function prependConversationCache(created: ConversationSummary): void {
+export function prependConversationCache(
+  userId: number | null,
+  created: ConversationSummary
+): void {
+  if (userId === null) return;
   queryClient.setQueryData<ConversationSummary[]>(
-    queryKeys.conversations(),
+    queryKeys.conversations(userId),
     (prev) =>
       prev
         ? [created, ...prev.filter((c) => c.id !== created.id)]
@@ -164,8 +176,11 @@ export function prependConversationCache(created: ConversationSummary): void {
   );
 }
 
-export function invalidateConversationsCache(): Promise<void> {
+export function invalidateConversationsCache(
+  userId?: number | null
+): Promise<void> {
   return queryClient.invalidateQueries({
-    queryKey: queryKeys.conversations(),
+    queryKey:
+      userId !== undefined ? queryKeys.conversations(userId) : ['conversations'],
   });
 }

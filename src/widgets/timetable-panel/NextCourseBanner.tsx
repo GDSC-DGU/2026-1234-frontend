@@ -13,6 +13,7 @@ export interface NextCourseRouteOptions {
 }
 
 interface NextCourseBannerProps {
+  currentUserId: number | null;
   hasCourses: boolean;
   currentLocationPlace?: PlaceSummary | null;
   onOpenRouteOnMap: (
@@ -53,6 +54,7 @@ function getRouteErrorLabel(code: string): string {
 }
 
 export const NextCourseBanner: React.FC<NextCourseBannerProps> = ({
+  currentUserId,
   hasCourses,
   currentLocationPlace = null,
   onOpenRouteOnMap,
@@ -82,6 +84,7 @@ export const NextCourseBanner: React.FC<NextCourseBannerProps> = ({
     !selectedOrigin && currentLocationPlace !== null;
 
   const nextCourseQuery = useNextCourseQuery(
+    currentUserId,
     {
       fromPlaceId: effectiveOriginId,
       mode,

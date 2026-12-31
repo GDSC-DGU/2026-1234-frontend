@@ -123,6 +123,18 @@ describe('apiClient', () => {
       });
     });
 
+    it('200 응답 본문이 JSON이 아니어도 ApiClientError(INTERNAL_ERROR)로 래핑한다', async () => {
+      globalThis.fetch = vi.fn().mockResolvedValue(
+        new Response('<html><body>Not JSON</body></html>', { status: 200 })
+      );
+
+      await expect(fetchMapInfo()).rejects.toBeInstanceOf(ApiClientError);
+      await expect(fetchMapInfo()).rejects.toMatchObject({
+        status: 200,
+        code: 'INTERNAL_ERROR',
+      });
+    });
+
     it('네트워크 예외 발생 시 500 INTERNAL_ERROR로 래핑한다', async () => {
       globalThis.fetch = vi.fn().mockRejectedValue(new Error('Failed to fetch'));
 
