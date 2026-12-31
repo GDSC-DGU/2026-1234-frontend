@@ -71,12 +71,14 @@ interface UseAuthSessionOptions {
   onSignedIn?: () => void;
   onSignedOut?: () => void;
   onSessionReset?: () => void;
+  onAccountDeleted?: (userId: number) => void;
 }
 
 export function useAuthSession({
   onSignedIn,
   onSignedOut,
   onSessionReset,
+  onAccountDeleted,
 }: UseAuthSessionOptions = {}) {
   const [currentUser, setCurrentUser] = useState<UserResponse | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
@@ -98,10 +100,20 @@ export function useAuthSession({
   const authSeqRef = useRef(0);
   const mountedRef = useRef(true);
   const deletingAccountRef = useRef(false);
-  const callbacksRef = useRef({ onSignedIn, onSignedOut, onSessionReset });
+  const callbacksRef = useRef({
+    onSignedIn,
+    onSignedOut,
+    onSessionReset,
+    onAccountDeleted,
+  });
   useEffect(() => {
-    callbacksRef.current = { onSignedIn, onSignedOut, onSessionReset };
-  }, [onSignedIn, onSignedOut, onSessionReset]);
+    callbacksRef.current = {
+      onSignedIn,
+      onSignedOut,
+      onSessionReset,
+      onAccountDeleted,
+    };
+  }, [onSignedIn, onSignedOut, onSessionReset, onAccountDeleted]);
 
   const loadCurrentUser = useCallback(async (seq: number) => {
     hadSignedInUserRef.current = true;
@@ -240,11 +252,17 @@ export function useAuthSession({
     deletingAccountRef.current = true;
     setIsDeletingAccount(true);
     setDeleteAccountError(null);
+    const deletingUserId = currentUser?.id ?? null;
 
     try {
       const result = await runAccountWithdrawal({
         deleteAccount: deleteMe,
-        onCompleteLocalSignOut: performLocalSignOut,
+        onCompleteLocalSignOut: async (opts) => {
+          if (deletingUserId !== null && !opts?.preserveAuthError) {
+            callbacksRef.current.onAccountDeleted?.(deletingUserId);
+          }
+          await performLocalSignOut(opts);
+        },
       });
       if (!mountedRef.current) return;
       if (result.status === 'unauthorized') {
@@ -258,7 +276,7 @@ export function useAuthSession({
       }
       deletingAccountRef.current = false;
     }
-  }, [performLocalSignOut]);
+  }, [currentUser?.id, performLocalSignOut]);
 
   return {
     currentUser,

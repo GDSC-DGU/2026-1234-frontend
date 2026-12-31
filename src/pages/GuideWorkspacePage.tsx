@@ -2,6 +2,9 @@ import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 
 import { AccountSessionModal } from '../features/auth/AccountSessionModal';
 import { useAuthSession } from '../features/auth/useAuthSession';
 import { createId } from '../features/chat-assistant/chatReplyFormatters';
+import { useFreshmanChecklistStore } from '../features/feedback-spike/useFreshmanChecklistStore';
+import { useMyHomeProfileStore } from '../features/feedback-spike/useMyHomeProfileStore';
+import { useSavedItemsStore } from '../features/feedback-spike/useSavedItemsStore';
 import { useUserSettingsSync } from '../features/feedback-spike/useUserSettingsSync';
 import {
   fetchSharedRoute,
@@ -130,6 +133,11 @@ export const GuideWorkspacePage: React.FC = () => {
       mapNav.clearNavigationView();
       resetRouteUi();
       resetWorkspaceUi();
+    },
+    onAccountDeleted: (deletedUserId) => {
+      useSavedItemsStore.getState().clearOwnerStorage(deletedUserId);
+      useFreshmanChecklistStore.getState().clearOwnerStorage(deletedUserId);
+      useMyHomeProfileStore.getState().clearOwnerStorage(deletedUserId);
     },
   });
 

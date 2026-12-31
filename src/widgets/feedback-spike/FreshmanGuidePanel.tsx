@@ -1,4 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import {
+  calculateFreshmanProgress,
+  FRESHMAN_CHECKLIST_ITEMS,
+  useFreshmanChecklistStore,
+} from '../../features/feedback-spike/useFreshmanChecklistStore';
 import {
   getMascotMeta,
   useMascotStore,
@@ -14,35 +19,6 @@ interface FreshmanGuidePanelProps {
 }
 
 type GuideTab = 'checklist' | 'tips' | 'activities';
-
-const CHECKLIST_STORAGE_KEY = 'akobot_spike_freshman_checklist_v1';
-
-const CHECKLIST_ITEMS = [
-  {
-    id: 'ndrims-login',
-    title: 'nDRIMS(동국대 학사정보시스템) 로그인 및 학번 확인',
-    detail: '수강신청·성적·장학금 모두 nDRIMS에서 진행해요.',
-    prompt: '동국대 신입생 학사 일정 공지 알려줘',
-  },
-  {
-    id: 'timetable-basket',
-    title: '장바구니(예비수강신청) 과목 담기 & 연강 동선 체크',
-    detail: '혜화관 ↔ 신공학관·명진관 이동 시간을 미리 확인해 두면 좋아요.',
-    prompt: '혜화관에서 신공학관 가는 길 알려줘',
-  },
-  {
-    id: 'student-id',
-    title: '모바일 학생증(동국패스) 발급 및 도서관 이용 등록',
-    detail: '중앙도서관 출입·열람실 좌석 배정에 필요해요.',
-    prompt: '중앙도서관 위치랑 정보 알려줘',
-  },
-  {
-    id: 'cafeteria-check',
-    title: '상록원 학생식당(1~3층) 메뉴·운영시간 미리 보기',
-    detail: '공강 시간에 맞춰 층별 식당을 골라 먹을 수 있어요.',
-    prompt: '오늘 학생식당 점심 메뉴 알려줘',
-  },
-];
 
 const TIMETABLE_TIPS = [
   {
@@ -92,19 +68,6 @@ const ACTIVITIES = [
   },
 ];
 
-function loadCheckedIds(): string[] {
-  if (typeof window === 'undefined') return ['ndrims-login'];
-  try {
-    const raw = window.localStorage.getItem(CHECKLIST_STORAGE_KEY);
-    if (!raw) return ['ndrims-login'];
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return parsed as string[];
-  } catch {
-    // ignore
-  }
-  return ['ndrims-login'];
-}
-
 export const FreshmanGuidePanel: React.FC<FreshmanGuidePanelProps> = ({
   isChatCollapsed = false,
   onToggleChatCollapsed,
@@ -112,33 +75,15 @@ export const FreshmanGuidePanel: React.FC<FreshmanGuidePanelProps> = ({
   onSelectPrompt,
 }) => {
   const [activeTab, setActiveTab] = useState<GuideTab>('checklist');
-  const [checkedIds, setCheckedIds] = useState<string[]>(loadCheckedIds);
 
+  const checkedIds = useFreshmanChecklistStore((s) => s.checkedIds);
+  const toggleCheck = useFreshmanChecklistStore((s) => s.toggleCheck);
   const savedItems = useSavedItemsStore((s) => s.items);
   const saveItem = useSavedItemsStore((s) => s.saveItem);
   const mascotId = useMascotStore((s) => s.mascotId);
   const mascot = getMascotMeta(mascotId);
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        CHECKLIST_STORAGE_KEY,
-        JSON.stringify(checkedIds)
-      );
-    } catch {
-      // ignore
-    }
-  }, [checkedIds]);
-
-  const toggleCheck = (id: string) => {
-    setCheckedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const progressPercent = Math.round(
-    (checkedIds.length / CHECKLIST_ITEMS.length) * 100
-  );
+  const progressPercent = calculateFreshmanProgress(checkedIds.length);
 
   return (
     <aside className="artifact" aria-label="신입생 가이드">
@@ -210,7 +155,7 @@ export const FreshmanGuidePanel: React.FC<FreshmanGuidePanelProps> = ({
                   새내기 입학 준비 진행률
                 </strong>
                 <span className="font-display font-bold text-orange">
-                  {checkedIds.length}/{CHECKLIST_ITEMS.length} ({progressPercent}
+                  {checkedIds.length}/{FRESHMAN_CHECKLIST_ITEMS.length} ({progressPercent}
                   %)
                 </span>
               </div>
@@ -244,7 +189,7 @@ export const FreshmanGuidePanel: React.FC<FreshmanGuidePanelProps> = ({
             </div>
 
             <ul className="m-0 list-none p-0">
-              {CHECKLIST_ITEMS.map((item) => {
+              {FRESHMAN_CHECKLIST_ITEMS.map((item) => {
                 const done = checkedIds.includes(item.id);
                 return (
                   <li

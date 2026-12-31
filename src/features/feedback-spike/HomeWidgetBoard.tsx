@@ -10,6 +10,10 @@ import {
 } from './cafeteriaSummary';
 import { MascotProfileSelector } from './MascotProfileSelector';
 import {
+  calculateFreshmanProgress,
+  useFreshmanChecklistStore,
+} from './useFreshmanChecklistStore';
+import {
   HOME_WIDGET_META,
   type HomeWidgetId,
   useHomeWidgetsStore,
@@ -64,24 +68,6 @@ function toSafeExternalUrl(raw?: string | null): string | null {
   }
 }
 
-const CHECKLIST_STORAGE_KEY = 'akobot_spike_freshman_checklist_v1';
-const CHECKLIST_TOTAL = 4;
-
-function readFreshmanProgress(): number {
-  if (typeof window === 'undefined') return 25;
-  try {
-    const raw = window.localStorage.getItem(CHECKLIST_STORAGE_KEY);
-    if (!raw) return 25;
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      return Math.min(100, Math.round((parsed.length / CHECKLIST_TOTAL) * 100));
-    }
-  } catch {
-    // ignore
-  }
-  return 25;
-}
-
 export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
   currentUserId,
   isAuthenticated,
@@ -103,6 +89,7 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
   const resetWidgets = useHomeWidgetsStore((s) => s.resetWidgets);
 
   const savedItems = useSavedItemsStore((s) => s.items);
+  const freshmanCheckedIds = useFreshmanChecklistStore((s) => s.checkedIds);
   const mascotId = useMascotStore((s) => s.mascotId);
   const mascot = getMascotMeta(mascotId);
 
@@ -123,7 +110,7 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
         .sort((a, b) => a.startTime.localeCompare(b.startTime))
     : [];
 
-  const freshmanProgress = readFreshmanProgress();
+  const freshmanProgress = calculateFreshmanProgress(freshmanCheckedIds.length);
 
   const handleSearchSubmit = () => {
     const trimmed = searchValue.trim();

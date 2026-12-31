@@ -1,4 +1,8 @@
 import { create } from 'zustand';
+import {
+  buildUserScopedStorageKey,
+  removeUserScopedStorageKey,
+} from './localUserStorage';
 
 export type SavedCategory = 'shortcut' | 'chat' | 'notice' | 'timetable';
 
@@ -48,10 +52,12 @@ const DEFAULT_SAMPLE_ITEMS: SavedItem[] = [
   },
 ];
 
-function loadInitialItems(): SavedItem[] {
+function loadInitialItems(userId: number | null): SavedItem[] {
   if (typeof window === 'undefined') return DEFAULT_SAMPLE_ITEMS;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(
+      buildUserScopedStorageKey(STORAGE_KEY, userId)
+    );
     if (!raw) return DEFAULT_SAMPLE_ITEMS;
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) return parsed as SavedItem[];
@@ -61,25 +67,32 @@ function loadInitialItems(): SavedItem[] {
   return DEFAULT_SAMPLE_ITEMS;
 }
 
-function persistItems(items: SavedItem[]) {
+function persistItems(userId: number | null, items: SavedItem[]) {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    window.localStorage.setItem(
+      buildUserScopedStorageKey(STORAGE_KEY, userId),
+      JSON.stringify(items)
+    );
   } catch {
     // ignore storage errors
   }
 }
 
 interface SavedItemsState {
+  ownerUserId: number | null;
   items: SavedItem[];
   saveItem: (item: Omit<SavedItem, 'id' | 'createdAt'>) => void;
   removeItem: (id: string) => void;
   updateCategory: (id: string, category: SavedCategory) => void;
   resetSampleItems: () => void;
+  syncOwnerUser: (userId: number | null) => void;
+  clearOwnerStorage: (userId: number) => void;
 }
 
 export const useSavedItemsStore = create<SavedItemsState>((set) => ({
-  items: loadInitialItems(),
+  ownerUserId: null,
+  items: loadInitialItems(null),
 
   saveItem: (input) =>
     set((state) => {
@@ -95,14 +108,14 @@ export const useSavedItemsStore = create<SavedItemsState>((set) => ({
         },
         ...state.items,
       ];
-      persistItems(next);
+      persistItems(state.ownerUserId, next);
       return { items: next };
     }),
 
   removeItem: (id) =>
     set((state) => {
       const next = state.items.filter((it) => it.id !== id);
-      persistItems(next);
+      persistItems(state.ownerUserId, next);
       return { items: next };
     }),
 
@@ -111,12 +124,23 @@ export const useSavedItemsStore = create<SavedItemsState>((set) => ({
       const next = state.items.map((it) =>
         it.id === id ? { ...it, category } : it
       );
-      persistItems(next);
+      persistItems(state.ownerUserId, next);
       return { items: next };
     }),
 
-  resetSampleItems: () => {
-    persistItems(DEFAULT_SAMPLE_ITEMS);
-    set({ items: DEFAULT_SAMPLE_ITEMS });
+  resetSampleItems: () =>
+    set((state) => {
+      persistItems(state.ownerUserId, DEFAULT_SAMPLE_ITEMS);
+      return { items: DEFAULT_SAMPLE_ITEMS };
+    }),
+
+  syncOwnerUser: (userId) =>
+    set({
+      ownerUserId: userId,
+      items: loadInitialItems(userId),
+    }),
+
+  clearOwnerStorage: (userId) => {
+    removeUserScopedStorageKey(STORAGE_KEY, userId);
   },
 }));

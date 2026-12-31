@@ -6,8 +6,11 @@ import type {
   UpdateUserSettingsRequest,
   UserSettingsResponse,
 } from '../../shared/types/portal';
+import { useFreshmanChecklistStore } from './useFreshmanChecklistStore';
 import { useHomeWidgetsStore } from './useHomeWidgetsStore';
 import { useMascotStore } from './useMascotStore';
+import { useMyHomeProfileStore } from './useMyHomeProfileStore';
+import { useSavedItemsStore } from './useSavedItemsStore';
 
 export const SETTINGS_PATCH_DEBOUNCE_MS = 200;
 
@@ -122,6 +125,10 @@ export function useUserSettingsSync(currentUserId: number | null): void {
     schedulerRef.current?.setActiveUser(currentUserId);
     dirtyFieldsRef.current.clear();
     hydratedUserIdRef.current = null;
+
+    useSavedItemsStore.getState().syncOwnerUser(currentUserId);
+    useFreshmanChecklistStore.getState().syncOwnerUser(currentUserId);
+    useMyHomeProfileStore.getState().syncOwnerUser(currentUserId);
 
     if (currentUserId === null) {
       useMascotStore.getState().reloadLocal();
