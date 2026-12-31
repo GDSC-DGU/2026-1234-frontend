@@ -62,6 +62,7 @@ export const TransfersCheckSection: React.FC<TransfersCheckSectionProps> = ({
   const transfers = data?.transfers ?? [];
   const lateCount = transfers.filter((t) => t.status === 'LATE').length;
   const tightCount = transfers.filter((t) => t.status === 'TIGHT').length;
+  const unknownCount = transfers.filter((t) => t.status === 'UNKNOWN').length;
 
   const summaryBadge =
     lateCount > 0
@@ -73,6 +74,11 @@ export const TransfersCheckSection: React.FC<TransfersCheckSectionProps> = ({
       ? {
           text: `빠듯함 ${tightCount}`,
           className: 'bg-orange-soft text-orange',
+        }
+      : transfers.length > 0 && unknownCount === transfers.length
+      ? {
+          text: `확인 불가 ${unknownCount}`,
+          className: 'bg-paper text-muted',
         }
       : transfers.length > 0
       ? {
@@ -157,10 +163,15 @@ export const TransfersCheckSection: React.FC<TransfersCheckSectionProps> = ({
             <ul className="mt-3 mb-0 flex list-none flex-col gap-2 p-0">
               {transfers.map((transfer, idx) => {
                 const statusInfo = STATUS_META[transfer.status];
+                const fromPlaceId = transfer.fromCourse.location?.placeId;
+                const toPlaceId = transfer.toCourse.location?.placeId;
                 const canOpenMap = Boolean(
                   onOpenTransferRoute &&
-                    transfer.fromCourse.location?.placeId &&
-                    transfer.toCourse.location?.placeId &&
+                    fromPlaceId &&
+                    toPlaceId &&
+                    fromPlaceId !== toPlaceId &&
+                    (transfer.walkSeconds === null ||
+                      transfer.walkSeconds > 0) &&
                     transfer.status !== 'UNKNOWN'
                 );
                 return (

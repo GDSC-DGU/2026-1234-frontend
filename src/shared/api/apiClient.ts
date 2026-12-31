@@ -182,9 +182,10 @@ export async function fetchNearestPlace(params: {
 
 // 4. POST /routes
 export async function calculateRoute(
-  body: RouteRequest
+  body: RouteRequest,
+  options?: { forceLive?: boolean }
 ): Promise<RouteResponse> {
-  if (runtimeUseMock) {
+  if (runtimeUseMock && !options?.forceLive) {
     const { calculateMockRoute } = await loadMockApiV1Data();
     try {
       return calculateMockRoute(body);

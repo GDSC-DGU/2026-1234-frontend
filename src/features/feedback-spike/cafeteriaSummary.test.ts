@@ -20,6 +20,17 @@ describe('cafeteriaSummary', () => {
     expect(extractPrimaryMenuLine(raw)).toBe('수육국밥 7,500원');
   });
 
+  it('상록원1층식당(솥앤누들)의 ****솥밥**** 형태 다중 기호 헤더를 건너뛴다', () => {
+    const raw = [
+      '****솥밥****',
+      '11:00~14:30',
+      '우삼겹숙주솥밥 6,500원',
+      '김치제육솥밥 6,500원',
+    ].join('\n');
+
+    expect(extractPrimaryMenuLine(raw)).toBe('우삼겹숙주솥밥 6,500원');
+  });
+
   it('corner가 "메뉴"이면 접두사를 생략하고, 일반 코너명이면 접두사를 붙인다', () => {
     expect(
       summarizeCafeteriaMenu({

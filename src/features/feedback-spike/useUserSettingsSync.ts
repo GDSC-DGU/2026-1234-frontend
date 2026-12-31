@@ -35,6 +35,7 @@ export function createSettingsPatchScheduler({
   let pending: UpdateUserSettingsRequest = {};
   let timer: ReturnType<typeof setTimeout> | null = null;
   let patchSeq = 0;
+  let inFlightSeq: number | null = null;
 
   const cancel = () => {
     if (timer !== null) {
@@ -43,11 +44,41 @@ export function createSettingsPatchScheduler({
     }
     pending = {};
     patchSeq += 1;
+    inFlightSeq = null;
   };
 
   const setActiveUser = (userId: number | null) => {
     activeUserId = userId;
     cancel();
+  };
+
+  const flush = (ownerUserId: number) => {
+    if (inFlightSeq !== null || activeUserId !== ownerUserId) return;
+    const payload: UpdateUserSettingsRequest = { ...pending };
+    pending = {};
+    if (Object.keys(payload).length === 0) return;
+
+    const seq = ++patchSeq;
+    inFlightSeq = seq;
+    void patchSettings(payload)
+      .then((updated) => {
+        if (activeUserId !== ownerUserId || seq !== patchSeq) return;
+        onSuccess(ownerUserId, updated);
+      })
+      .catch(() => {
+        // 네트워크 일시 오류 시 화면 상태는 유지하고 다음 세션에서 서버 값과 재동기화
+      })
+      .finally(() => {
+        if (inFlightSeq !== seq) return;
+        inFlightSeq = null;
+        if (
+          activeUserId === ownerUserId &&
+          timer === null &&
+          Object.keys(pending).length > 0
+        ) {
+          flush(ownerUserId);
+        }
+      });
   };
 
   const enqueue = (
@@ -61,20 +92,7 @@ export function createSettingsPatchScheduler({
     }
     timer = setTimeout(() => {
       timer = null;
-      if (activeUserId !== ownerUserId) return;
-      const payload: UpdateUserSettingsRequest = { ...pending };
-      pending = {};
-      if (Object.keys(payload).length === 0) return;
-
-      const seq = ++patchSeq;
-      void patchSettings(payload)
-        .then((updated) => {
-          if (activeUserId !== ownerUserId || seq !== patchSeq) return;
-          onSuccess(ownerUserId, updated);
-        })
-        .catch(() => {
-          // 네트워크 일시 오류 시 화면 상태는 유지하고 다음 세션에서 서버 값과 재동기화
-        });
+      flush(ownerUserId);
     }, debounceMs);
   };
 

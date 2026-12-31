@@ -108,7 +108,12 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
   const saveRouteMutation = useSaveRouteMutation(currentUserId);
   const startShareMutation = useStartShareSavedRouteMutation(currentUserId);
   const [routeShareNotice, setRouteShareNotice] = useState<string | null>(null);
+  const [manualShareUrl, setManualShareUrl] = useState<string | null>(null);
   const shareNoticeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setManualShareUrl(null);
+  }, [currentUserId, routeResult]);
 
   useEffect(() => {
     return () => {
@@ -143,7 +148,7 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
 
   const routeSaveTitle =
     routeResult && fromPlace && toPlace
-      ? `${fromPlace.name} → ${toPlace.name}`
+      ? `${fromPlace.name} → ${toPlace.name}`.slice(0, 100)
       : null;
   const isCurrentRouteSaved = canUseServerSavedRoutes
     ? matchedServerSavedRoute !== null
@@ -167,6 +172,10 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
       });
       return;
     }
+    if (matchedServerSavedRoute) {
+      showShareNotice('이미 저장함에 저장된 경로예요.');
+      return;
+    }
     try {
       await saveRouteMutation.mutateAsync({
         from: { placeId: fromPlace.id },
@@ -188,6 +197,7 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
     if (!canUseServerSavedRoutes || !routeResult || !fromPlace || !toPlace) {
       return;
     }
+    let shareUrl: string;
     try {
       const saved =
         matchedServerSavedRoute ??
@@ -201,19 +211,30 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
         ? saved
         : await startShareMutation.mutateAsync(saved.id);
       if (!shared.shareToken) return;
-      const shareUrl = buildSharedRouteUrl(shared.shareToken);
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl);
-        showShareNotice('공유 링크를 복사했어요.');
-      } else {
-        showShareNotice(shareUrl);
-      }
+      shareUrl = buildSharedRouteUrl(shared.shareToken);
     } catch (err) {
       showShareNotice(
         err instanceof SavedRouteApiError
           ? err.message
           : '공유 링크를 만들지 못했어요.'
       );
+      return;
+    }
+
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      setManualShareUrl(null);
+      showShareNotice('공유 링크를 복사했어요.');
+    } else {
+      setManualShareUrl(shareUrl);
     }
   };
   const isSearchOpen = useWorkspaceUiStore((s) => s.isSearchOpen);
@@ -440,6 +461,30 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
               )}
             </div>
           </div>
+
+          {manualShareUrl && (
+            <div className="mt-2 flex items-center gap-2 rounded-lg bg-sidebar px-3 py-2">
+              <span className="shrink-0 text-[11px] font-semibold text-ink">
+                공유 링크
+              </span>
+              <input
+                type="text"
+                readOnly
+                value={manualShareUrl}
+                onFocus={(e) => e.currentTarget.select()}
+                aria-label="생성된 공유 링크 주소"
+                className="min-w-0 flex-1 border-0 bg-paper px-2 py-1 text-xs text-ink outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setManualShareUrl(null)}
+                aria-label="공유 링크 닫기"
+                className="shrink-0 rounded-md border-0 bg-paper px-2 py-1 text-[11px] font-semibold text-[#555] hover:bg-[#f0f0ee] hover:text-ink"
+              >
+                닫기
+              </button>
+            </div>
+          )}
         </div>
 
         {(hasServerError || displayedArtifactError) && (

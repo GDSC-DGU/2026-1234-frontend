@@ -69,7 +69,7 @@ describe('createSettingsPatchScheduler', () => {
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
-  it('이전 PATCH 응답이 늦게 도착하면(역전 응답) 최신 캐시를 덮어쓰지 않는다', async () => {
+  it('이전 PATCH가 진행 중이면 후속 변경을 직렬화해 완료 후 순차 발사한다', async () => {
     let resolveFirst!: (val: UserSettingsResponse) => void;
     let resolveSecond!: (val: UserSettingsResponse) => void;
 
@@ -101,23 +101,29 @@ describe('createSettingsPatchScheduler', () => {
     // 1차 요청 발사
     scheduler.enqueue(1, { character: 'akobot' });
     vi.advanceTimersByTime(100);
+    expect(patchSettings).toHaveBeenCalledTimes(1);
 
-    // 2차 요청 발사
+    // 1차 진행 중 2차 변경 발생 -> 동시 발사되지 않고 대기
     scheduler.enqueue(1, { character: 'akonyang' });
     vi.advanceTimersByTime(100);
+    expect(patchSettings).toHaveBeenCalledTimes(1);
 
-    // 2차 응답이 먼저 도착
+    // 1차 응답 완료 -> 직후 2차 요청이 순차 발사됨
+    resolveFirst({ character: 'akobot', homeWidgets: null });
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(patchSettings).toHaveBeenCalledTimes(2);
+    expect(patchSettings).toHaveBeenNthCalledWith(2, {
+      character: 'akonyang',
+    });
+
     resolveSecond({ character: 'akonyang', homeWidgets: null });
     await Promise.resolve();
     await Promise.resolve();
 
-    // 1차 응답이 뒤늦게 도착
-    resolveFirst({ character: 'akobot', homeWidgets: null });
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(onSuccess).toHaveBeenCalledTimes(1);
-    expect(onSuccess).toHaveBeenCalledWith(1, {
+    expect(onSuccess).toHaveBeenLastCalledWith(1, {
       character: 'akonyang',
       homeWidgets: null,
     });
@@ -150,5 +156,52 @@ describe('createSettingsPatchScheduler', () => {
     await Promise.resolve();
 
     expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it('이전 계정의 느린 PATCH가 진행 중일 때 타 계정으로 전환해도 새 계정 PATCH가 대기하지 않는다', async () => {
+    let resolveUser1!: (val: UserSettingsResponse) => void;
+    const patchSettings = vi
+      .fn<
+        (body: UpdateUserSettingsRequest) => Promise<UserSettingsResponse>
+      >()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveUser1 = resolve;
+          })
+      )
+      .mockResolvedValueOnce({ character: 'gamduck', homeWidgets: null });
+    const onSuccess = vi.fn();
+
+    const scheduler = createSettingsPatchScheduler({
+      patchSettings,
+      onSuccess,
+      debounceMs: 100,
+    });
+
+    scheduler.setActiveUser(1);
+    scheduler.enqueue(1, { character: 'akobot' });
+    vi.advanceTimersByTime(100);
+    expect(patchSettings).toHaveBeenCalledTimes(1);
+
+    // 계정 1 요청 미완료 상태에서 계정 2로 전환 후 변경
+    scheduler.setActiveUser(2);
+    scheduler.enqueue(2, { character: 'gamduck' });
+    vi.advanceTimersByTime(100);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(patchSettings).toHaveBeenCalledTimes(2);
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+    expect(onSuccess).toHaveBeenCalledWith(2, {
+      character: 'gamduck',
+      homeWidgets: null,
+    });
+
+    // 뒤늦게 도착한 계정 1 응답은 무시된다
+    resolveUser1({ character: 'akobot', homeWidgets: null });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onSuccess).toHaveBeenCalledTimes(1);
   });
 });

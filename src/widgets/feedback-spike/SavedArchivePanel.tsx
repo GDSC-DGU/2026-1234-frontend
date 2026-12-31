@@ -65,10 +65,33 @@ export const SavedArchivePanel: React.FC<SavedArchivePanelProps> = ({
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
   const [draftSummary, setDraftSummary] = useState('');
-  const [draftCategory, setDraftCategory] = useState<SavedCategory>('shortcut');
+  const [draftCategory, setDraftCategory] = useState<SavedCategory>(
+    isAuthenticated ? 'chat' : 'shortcut'
+  );
   const [copiedRouteId, setCopiedRouteId] = useState<number | null>(null);
+  const [manualShareLink, setManualShareLink] = useState<{
+    routeId: number;
+    url: string;
+  } | null>(null);
   const [routeActionError, setRouteActionError] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+
+  const editableCategories = useMemo<SavedCategory[]>(
+    () =>
+      isAuthenticated
+        ? EDITABLE_CATEGORIES.filter((cat) => cat !== 'shortcut')
+        : EDITABLE_CATEGORIES,
+    [isAuthenticated]
+  );
+
+  useEffect(() => {
+    setRouteActionError(null);
+    setCopiedRouteId(null);
+    setManualShareLink(null);
+    if (isAuthenticated) {
+      setDraftCategory((prev) => (prev === 'shortcut' ? 'chat' : prev));
+    }
+  }, [currentUserId, isAuthenticated]);
 
   useEffect(() => {
     return () => {
@@ -107,15 +130,34 @@ export const SavedArchivePanel: React.FC<SavedArchivePanelProps> = ({
 
   const handleCopyShareLink = async (route: SavedRouteResponse) => {
     setRouteActionError(null);
+    let shareUrl: string;
     try {
       const target = route.shareToken
         ? route
         : await startShareMutation.mutateAsync(route.id);
       if (!target.shareToken) return;
-      const shareUrl = buildSharedRouteUrl(target.shareToken);
-      if (navigator.clipboard?.writeText) {
+      shareUrl = buildSharedRouteUrl(target.shareToken);
+    } catch (err) {
+      setRouteActionError(
+        err instanceof SavedRouteApiError
+          ? err.message
+          : '공유 링크를 생성하지 못했어요.'
+      );
+      return;
+    }
+
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
         await navigator.clipboard.writeText(shareUrl);
+        copied = true;
+      } catch {
+        copied = false;
       }
+    }
+
+    if (copied) {
+      setManualShareLink((prev) => (prev?.routeId === route.id ? null : prev));
       setCopiedRouteId(route.id);
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
@@ -124,12 +166,9 @@ export const SavedArchivePanel: React.FC<SavedArchivePanelProps> = ({
         setCopiedRouteId(null);
         copyTimerRef.current = null;
       }, 2200);
-    } catch (err) {
-      setRouteActionError(
-        err instanceof SavedRouteApiError
-          ? err.message
-          : '공유 링크를 생성하지 못했어요.'
-      );
+    } else {
+      setCopiedRouteId(null);
+      setManualShareLink({ routeId: route.id, url: shareUrl });
     }
   };
 
@@ -138,6 +177,7 @@ export const SavedArchivePanel: React.FC<SavedArchivePanelProps> = ({
     try {
       await stopShareMutation.mutateAsync(routeId);
       if (copiedRouteId === routeId) setCopiedRouteId(null);
+      setManualShareLink((prev) => (prev?.routeId === routeId ? null : prev));
     } catch (err) {
       setRouteActionError(
         err instanceof SavedRouteApiError
@@ -151,6 +191,7 @@ export const SavedArchivePanel: React.FC<SavedArchivePanelProps> = ({
     setRouteActionError(null);
     try {
       await deleteRouteMutation.mutateAsync(routeId);
+      setManualShareLink((prev) => (prev?.routeId === routeId ? null : prev));
     } catch (err) {
       setRouteActionError(
         err instanceof SavedRouteApiError
@@ -164,8 +205,10 @@ export const SavedArchivePanel: React.FC<SavedArchivePanelProps> = ({
     e.preventDefault();
     const title = draftTitle.trim();
     if (!title) return;
+    const safeCategory: SavedCategory =
+      isAuthenticated && draftCategory === 'shortcut' ? 'chat' : draftCategory;
     saveItem({
-      category: draftCategory,
+      category: safeCategory,
       title,
       summary: draftSummary.trim() || '직접 추가한 저장 항목',
       prompt: title,
@@ -264,7 +307,7 @@ export const SavedArchivePanel: React.FC<SavedArchivePanelProps> = ({
           className="flex shrink-0 flex-col gap-2.5 border-b border-line bg-sidebar px-5 py-3.5"
         >
           <div className="flex flex-wrap gap-1.5">
-            {EDITABLE_CATEGORIES.map((cat) => (
+            {editableCategories.map((cat) => (
               <button
                 key={cat}
                 type="button"
@@ -435,6 +478,21 @@ export const SavedArchivePanel: React.FC<SavedArchivePanelProps> = ({
                           </button>
                         )}
                       </div>
+                      {manualShareLink?.routeId === route.id && (
+                        <div className="mt-1 flex items-center gap-2 rounded-lg bg-sidebar px-2.5 py-1.5">
+                          <input
+                            type="text"
+                            readOnly
+                            value={manualShareLink.url}
+                            onFocus={(e) => e.currentTarget.select()}
+                            aria-label="공유 링크 주소"
+                            className="min-w-0 flex-1 border-0 bg-transparent text-[11px] text-ink outline-none"
+                          />
+                          <span className="shrink-0 text-[10px] text-muted">
+                            직접 복사
+                          </span>
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -477,7 +535,7 @@ export const SavedArchivePanel: React.FC<SavedArchivePanelProps> = ({
                         }
                         className="rounded-md border-0 bg-orange-soft px-2 py-0.5 text-[11px] font-semibold text-orange outline-none"
                       >
-                        {EDITABLE_CATEGORIES.map((cat) => (
+                        {editableCategories.map((cat) => (
                           <option key={cat} value={cat}>
                             {SAVED_CATEGORY_LABELS[cat]}
                           </option>

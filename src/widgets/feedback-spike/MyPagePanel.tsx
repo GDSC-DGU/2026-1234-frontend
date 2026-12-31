@@ -12,7 +12,10 @@ import {
   MASCOTS,
   useMascotStore,
 } from '../../features/feedback-spike/useMascotStore';
+import { formatDurationText } from '../../shared/api/apiClient';
+import { useSavedRoutesQuery } from '../../shared/api/useSavedRoutesQueries';
 import { useTimetableQuery } from '../../shared/api/useTimetableQueries';
+import type { SavedRouteResponse } from '../../shared/types/api';
 import type { NavSectionKey } from '../../shared/types/ui';
 import { Icon } from '../../shared/ui/Icon';
 
@@ -25,6 +28,7 @@ interface MyPagePanelProps {
   onClose: () => void;
   onNavigateSection: (section: NavSectionKey) => void;
   onSelectPrompt: (prompt: string) => void;
+  onOpenSavedRoute?: (route: SavedRouteResponse) => void;
 }
 
 const HOME_THEMES: Array<{
@@ -73,6 +77,7 @@ export const MyPagePanel: React.FC<MyPagePanelProps> = ({
   onClose,
   onNavigateSection,
   onSelectPrompt,
+  onOpenSavedRoute,
 }) => {
   const profile = useMyHomeProfileStore((s) => s.profile);
   const setStatusMessage = useMyHomeProfileStore((s) => s.setStatusMessage);
@@ -86,6 +91,9 @@ export const MyPagePanel: React.FC<MyPagePanelProps> = ({
   const cycleMascot = useMascotStore((s) => s.cycleMascot);
   const mascot = getMascotMeta(mascotId);
   const timetableQuery = useTimetableQuery(currentUserId, isAuthenticated);
+  const savedRoutesQuery = useSavedRoutesQuery(
+    isAuthenticated ? currentUserId : null
+  );
   const courseCount = isAuthenticated
     ? (timetableQuery.data?.courses.length ?? 0)
     : 0;
@@ -93,7 +101,17 @@ export const MyPagePanel: React.FC<MyPagePanelProps> = ({
   const activeTheme =
     HOME_THEMES.find((t) => t.key === profile.theme) ?? HOME_THEMES[0];
 
+  const serverRoutes = isAuthenticated ? (savedRoutesQuery.data ?? []) : [];
+  const isServerRoutesLoading =
+    isAuthenticated && savedRoutesQuery.isLoading && !savedRoutesQuery.data;
+  const isServerRoutesError =
+    isAuthenticated && savedRoutesQuery.isError && !savedRoutesQuery.data;
   const shortcutItems = savedItems.filter((it) => it.category === 'shortcut');
+  const savedRouteCountLabel = isServerRoutesLoading
+    ? '...'
+    : isServerRoutesError
+      ? '오류'
+      : `${isAuthenticated ? serverRoutes.length : shortcutItems.length}개`;
   const otherSavedItems = savedItems.filter((it) => it.category !== 'shortcut');
 
   const handleSaveStatus = (e: React.FormEvent) => {
@@ -264,7 +282,7 @@ export const MyPagePanel: React.FC<MyPagePanelProps> = ({
                 저장한 경로
               </span>
               <strong className="mt-0.5 font-display text-sm font-bold text-orange">
-                {shortcutItems.length}개
+                {savedRouteCountLabel}
               </strong>
             </button>
             <button
@@ -296,7 +314,60 @@ export const MyPagePanel: React.FC<MyPagePanelProps> = ({
               전체 보기
             </button>
           </div>
-          {shortcutItems.length === 0 ? (
+          {isAuthenticated ? (
+            isServerRoutesLoading ? (
+              <p className="m-0 rounded-xl bg-sidebar px-3.5 py-3 text-xs text-muted">
+                저장한 경로를 불러오는 중...
+              </p>
+            ) : isServerRoutesError ? (
+              <div className="rounded-xl bg-sidebar px-3.5 py-3 text-left">
+                <p className="m-0 text-xs text-[#c2410c]">
+                  저장한 경로를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.
+                </p>
+                <button
+                  type="button"
+                  disabled={savedRoutesQuery.isFetching}
+                  onClick={() => void savedRoutesQuery.refetch()}
+                  className="mt-2 inline-flex items-center gap-1 rounded-lg border-0 bg-paper px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-orange-soft hover:text-orange disabled:opacity-50"
+                >
+                  {savedRoutesQuery.isFetching ? '불러오는 중...' : '다시 시도'}
+                </button>
+              </div>
+            ) : serverRoutes.length === 0 ? (
+              <p className="m-0 rounded-xl bg-sidebar px-3.5 py-3 text-xs text-muted">
+                지도에서 경로를 띄운 뒤 &ldquo;경로 저장&rdquo;을 누르면 이곳에
+                모아둘 수 있어요.
+              </p>
+            ) : (
+              <ul className="m-0 list-none p-0">
+                {serverRoutes.slice(0, 3).map((route) => (
+                  <li
+                    key={`srv-route-${route.id}`}
+                    className="flex items-center justify-between gap-2 border-b border-line py-2.5 last:border-b-0"
+                  >
+                    <div className="min-w-0">
+                      <strong className="block truncate text-xs font-semibold text-ink">
+                        {route.title}
+                      </strong>
+                      <span className="text-[11px] text-muted">
+                        {route.from.name} → {route.to.name} ·{' '}
+                        {formatDurationText(route.totalSeconds)}
+                      </span>
+                    </div>
+                    {onOpenSavedRoute && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenSavedRoute(route)}
+                        className="shrink-0 rounded-lg border-0 bg-sidebar px-2.5 py-1 text-[11px] font-semibold text-[#444] hover:bg-orange-soft hover:text-orange"
+                      >
+                        열기
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : shortcutItems.length === 0 ? (
             <p className="m-0 rounded-xl bg-sidebar px-3.5 py-3 text-xs text-muted">
               지도에서 경로를 띄운 뒤 &ldquo;경로 저장&rdquo;을 누르면 이곳에
               모아둘 수 있어요.
