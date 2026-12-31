@@ -143,7 +143,7 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
 
   const routeSaveTitle =
     routeResult && fromPlace && toPlace
-      ? `${fromPlace.name} → ${toPlace.name}`
+      ? `${fromPlace.name} → ${toPlace.name}`.slice(0, 100)
       : null;
   const isCurrentRouteSaved = canUseServerSavedRoutes
     ? matchedServerSavedRoute !== null
@@ -167,6 +167,10 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
       });
       return;
     }
+    if (matchedServerSavedRoute) {
+      showShareNotice('이미 저장함에 저장된 경로예요.');
+      return;
+    }
     try {
       await saveRouteMutation.mutateAsync({
         from: { placeId: fromPlace.id },
@@ -188,6 +192,7 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
     if (!canUseServerSavedRoutes || !routeResult || !fromPlace || !toPlace) {
       return;
     }
+    let shareUrl: string;
     try {
       const saved =
         matchedServerSavedRoute ??
@@ -201,20 +206,28 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
         ? saved
         : await startShareMutation.mutateAsync(saved.id);
       if (!shared.shareToken) return;
-      const shareUrl = buildSharedRouteUrl(shared.shareToken);
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl);
-        showShareNotice('공유 링크를 복사했어요.');
-      } else {
-        showShareNotice(shareUrl);
-      }
+      shareUrl = buildSharedRouteUrl(shared.shareToken);
     } catch (err) {
       showShareNotice(
         err instanceof SavedRouteApiError
           ? err.message
           : '공유 링크를 만들지 못했어요.'
       );
+      return;
     }
+
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    showShareNotice(
+      copied ? '공유 링크를 복사했어요.' : `공유 링크 생성됨: ${shareUrl}`
+    );
   };
   const isSearchOpen = useWorkspaceUiStore((s) => s.isSearchOpen);
   const artifactTitle = useWorkspaceUiStore((s) => s.artifactTitle);

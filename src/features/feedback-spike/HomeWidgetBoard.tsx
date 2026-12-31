@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { PortalApiError } from '../../shared/api/portalApi';
+import { formatDurationText } from '../../shared/api/apiClient';
 import { useTodayCafeteriaQuery } from '../../shared/api/usePortalQueries';
+import { useSavedRoutesQuery } from '../../shared/api/useSavedRoutesQueries';
 import { useTimetableQuery } from '../../shared/api/useTimetableQueries';
 import { getKstDay } from '../../shared/lib/kstDate';
 import { toSafeExternalUrl } from '../../shared/lib/safeUrl';
+import type { SavedRouteResponse } from '../../shared/types/api';
 import type { Day } from '../../shared/types/timetable';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import {
@@ -35,6 +38,7 @@ interface HomeWidgetBoardProps {
   composerPlaceholder: string;
   suggestions: Array<{ label: string; icon: IconName }>;
   onSendMessage: (text: string) => void;
+  onOpenSavedRoute?: (route: SavedRouteResponse) => void;
   onSignIn: () => void;
 }
 
@@ -57,6 +61,7 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
   composerPlaceholder,
   suggestions,
   onSendMessage,
+  onOpenSavedRoute,
   onSignIn,
 }) => {
   const [editing, setEditing] = useState(false);
@@ -75,11 +80,15 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
 
   const visibleWidgets = order.filter((id) => enabled.includes(id));
   const isTimetableVisible = visibleWidgets.includes('timetable');
+  const isArchiveVisible = visibleWidgets.includes('archive');
   const isCafeteriaVisible = visibleWidgets.includes('cafeteria');
 
   const timetableQuery = useTimetableQuery(
     currentUserId,
     isAuthenticated && isTimetableVisible
+  );
+  const savedRoutesQuery = useSavedRoutesQuery(
+    isAuthenticated && isArchiveVisible ? currentUserId : null
   );
   const cafeteriaQuery = useTodayCafeteriaQuery(isCafeteriaVisible);
   const courses = timetableQuery.data?.courses ?? [];
@@ -265,7 +274,38 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
         );
       }
 
-      case 'archive':
+      case 'archive': {
+        const serverRoutes = isAuthenticated
+          ? (savedRoutesQuery.data ?? [])
+          : [];
+        const visibleLocalSaved = isAuthenticated
+          ? savedItems.filter((it) => it.category !== 'shortcut')
+          : savedItems;
+        const totalSavedCount = serverRoutes.length + visibleLocalSaved.length;
+        const combinedPreview: Array<
+          | { kind: 'serverRoute'; key: string; route: SavedRouteResponse }
+          | {
+              kind: 'local';
+              key: string;
+              categoryLabel: string;
+              title: string;
+              prompt?: string;
+            }
+        > = [
+          ...serverRoutes.map((route) => ({
+            kind: 'serverRoute' as const,
+            key: `srv-route-${route.id}`,
+            route,
+          })),
+          ...visibleLocalSaved.map((item) => ({
+            kind: 'local' as const,
+            key: item.id,
+            categoryLabel: SAVED_CATEGORY_LABELS[item.category],
+            title: item.title,
+            prompt: item.prompt,
+          })),
+        ].slice(0, 3);
+
         return (
           <section
             key={id}
@@ -276,42 +316,71 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
               <div className="mb-2.5 flex items-center justify-between">
                 <span className="text-xs font-bold text-ink">저장함 바로가기</span>
                 <span className="text-[11px] font-semibold text-muted">
-                  {savedItems.length}개
+                  {totalSavedCount}개
                 </span>
               </div>
-              {savedItems.length === 0 ? (
+              {combinedPreview.length === 0 ? (
                 <p className="m-0 rounded-xl bg-paper px-3 py-3 text-xs text-muted">
                   저장된 지름길이나 대화가 아직 없어요.
                 </p>
               ) : (
                 <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-                  {savedItems.slice(0, 3).map((item) => (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        disabled={isInputBusy || !item.prompt}
-                        onClick={() => item.prompt && onSendMessage(item.prompt)}
-                        className="flex w-full items-center justify-between gap-2 rounded-xl border-0 bg-paper px-3 py-2 text-left transition-colors hover:bg-orange-soft"
-                      >
-                        <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                          <span className="shrink-0 rounded bg-orange-soft px-1.5 py-0.5 text-[10px] font-semibold text-orange">
-                            {SAVED_CATEGORY_LABELS[item.category]}
+                  {combinedPreview.map((entry) =>
+                    entry.kind === 'serverRoute' ? (
+                      <li key={entry.key}>
+                        <button
+                          type="button"
+                          disabled={isInputBusy || !onOpenSavedRoute}
+                          onClick={() => onOpenSavedRoute?.(entry.route)}
+                          className="flex w-full items-center justify-between gap-2 rounded-xl border-0 bg-paper px-3 py-2 text-left transition-colors hover:bg-orange-soft"
+                        >
+                          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                            <span className="shrink-0 rounded bg-orange-soft px-1.5 py-0.5 text-[10px] font-semibold text-orange">
+                              경로
+                            </span>
+                            <span className="min-w-0 flex-1 truncate text-xs font-semibold text-ink">
+                              {entry.route.title}
+                            </span>
+                            <span className="shrink-0 text-[10px] text-muted">
+                              {formatDurationText(entry.route.totalSeconds)}
+                            </span>
+                          </div>
+                          <span className="shrink-0 text-muted">
+                            <Icon name="arrow" size={13} />
                           </span>
-                          <span className="min-w-0 flex-1 truncate text-xs font-semibold text-ink">
-                            {item.title}
+                        </button>
+                      </li>
+                    ) : (
+                      <li key={entry.key}>
+                        <button
+                          type="button"
+                          disabled={isInputBusy || !entry.prompt}
+                          onClick={() =>
+                            entry.prompt && onSendMessage(entry.prompt)
+                          }
+                          className="flex w-full items-center justify-between gap-2 rounded-xl border-0 bg-paper px-3 py-2 text-left transition-colors hover:bg-orange-soft"
+                        >
+                          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                            <span className="shrink-0 rounded bg-orange-soft px-1.5 py-0.5 text-[10px] font-semibold text-orange">
+                              {entry.categoryLabel}
+                            </span>
+                            <span className="min-w-0 flex-1 truncate text-xs font-semibold text-ink">
+                              {entry.title}
+                            </span>
+                          </div>
+                          <span className="shrink-0 text-muted">
+                            <Icon name="arrow" size={13} />
                           </span>
-                        </div>
-                        <span className="shrink-0 text-muted">
-                          <Icon name="arrow" size={13} />
-                        </span>
-                      </button>
-                    </li>
-                  ))}
+                        </button>
+                      </li>
+                    )
+                  )}
                 </ul>
               )}
             </div>
           </section>
         );
+      }
 
       case 'cafeteria': {
         const data = cafeteriaQuery.data;

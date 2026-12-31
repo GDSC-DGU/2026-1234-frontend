@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { RouteMode } from '../../shared/types/api';
+import { RouteMode, type SavedRouteResponse } from '../../shared/types/api';
 import type { ChatArtifactPayload } from '../../shared/types/ui';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import { useSavedItemsStore } from '../../features/feedback-spike/useSavedItemsStore';
@@ -53,6 +53,7 @@ interface ChatPanelProps {
   suggestions: PromptSuggestionItem[];
   onSendMessage: (text: string) => void;
   onOpenArtifact: (artifact: ChatArtifactPayload) => void;
+  onOpenSavedRoute?: (route: SavedRouteResponse) => void;
   onChangeMode: (mode: RouteMode) => void;
   onToggleAvoidRoad: () => void;
   onToggleAvoidStairs: () => void;
@@ -127,6 +128,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   suggestions,
   onSendMessage,
   onOpenArtifact,
+  onOpenSavedRoute,
   onChangeMode,
   onToggleAvoidRoad,
   onToggleAvoidStairs,
@@ -259,6 +261,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               composerPlaceholder={composerPlaceholder}
               suggestions={suggestions}
               onSendMessage={onSendMessage}
+              onOpenSavedRoute={onOpenSavedRoute}
               onSignIn={onSignIn}
             />
           </div>

@@ -322,6 +322,7 @@ export const GuideWorkspacePage: React.FC = () => {
         suggestions={useMock ? MOCK_SUGGESTIONS : LIVE_SUGGESTIONS}
         onSendMessage={chat.handleSendMessage}
         onOpenArtifact={mapNav.handleOpenArtifact}
+        onOpenSavedRoute={(route) => void mapNav.handleOpenSavedRoute(route)}
         onChangeMode={(m) =>
           mapNav.recalculateActiveRouteIfNeeded(m, avoidRoad, avoidStairs)
         }
@@ -457,6 +458,9 @@ export const GuideWorkspacePage: React.FC = () => {
                   onNavigateSection={chat.selectSection}
                   onSelectPrompt={(prompt) =>
                     void chat.handleSendMessage(prompt)
+                  }
+                  onOpenSavedRoute={(route) =>
+                    void mapNav.handleOpenSavedRoute(route)
                   }
                 />
               )}
