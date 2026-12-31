@@ -22,13 +22,15 @@ interface NextCourseBannerProps {
 }
 
 function getOriginSourceLabel(
-  source: 'REQUEST' | 'CURRENT_CLASS' | 'PREVIOUS_CLASS'
+  source: 'REQUEST' | 'CURRENT_CLASS' | 'PREVIOUS_CLASS' | 'CURRENT_LOCATION'
 ): string {
   switch (source) {
     case 'CURRENT_CLASS':
       return '현재 수업 위치 기준';
     case 'PREVIOUS_CLASS':
       return '직전 수업 위치 기준';
+    case 'CURRENT_LOCATION':
+      return '현재 위치(GPS) 기준';
     case 'REQUEST':
     default:
       return '직접 선택한 출발지';

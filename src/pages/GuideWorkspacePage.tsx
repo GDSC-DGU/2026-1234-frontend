@@ -397,6 +397,12 @@ export const GuideWorkspacePage: React.FC = () => {
                   onSignIn={() => void auth.handleSignIn()}
                   onClose={requestClose}
                   onOpenRouteOnMap={mapNav.handleOpenNextCourseRoute}
+                  onOpenTransferRoute={(transfer, avoidStairsOption) =>
+                    void mapNav.handleOpenTransferRoute(
+                      transfer,
+                      avoidStairsOption
+                    )
+                  }
                 />
               )}
 
