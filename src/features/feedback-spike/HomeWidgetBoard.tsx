@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { PortalApiError } from '../../shared/api/portalApi';
 import { useTodayCafeteriaQuery } from '../../shared/api/usePortalQueries';
 import { useTimetableQuery } from '../../shared/api/useTimetableQueries';
+import { getKstDay } from '../../shared/lib/kstDate';
+import { toSafeExternalUrl } from '../../shared/lib/safeUrl';
 import type { Day } from '../../shared/types/timetable';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import {
@@ -36,16 +38,6 @@ interface HomeWidgetBoardProps {
   onSignIn: () => void;
 }
 
-const WEEKDAY_MAP: Partial<Record<number, Day>> = {
-  0: 'SUN',
-  1: 'MON',
-  2: 'TUE',
-  3: 'WED',
-  4: 'THU',
-  5: 'FRI',
-  6: 'SAT',
-};
-
 const DAY_LABELS: Record<Day, string> = {
   MON: '월',
   TUE: '화',
@@ -55,18 +47,6 @@ const DAY_LABELS: Record<Day, string> = {
   SAT: '토',
   SUN: '일',
 };
-
-function toSafeExternalUrl(raw?: string | null): string | null {
-  if (!raw) return null;
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
-      ? parsed.toString()
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
   currentUserId,
@@ -103,12 +83,10 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
   );
   const cafeteriaQuery = useTodayCafeteriaQuery(isCafeteriaVisible);
   const courses = timetableQuery.data?.courses ?? [];
-  const todayDay = WEEKDAY_MAP[new Date().getDay()];
-  const todayCourses = todayDay
-    ? courses
-        .filter((c) => c.day === todayDay)
-        .sort((a, b) => a.startTime.localeCompare(b.startTime))
-    : [];
+  const todayDay = getKstDay();
+  const todayCourses = courses
+    .filter((c) => c.day === todayDay)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
 
   const freshmanProgress = calculateFreshmanProgress(freshmanCheckedIds.length);
 
