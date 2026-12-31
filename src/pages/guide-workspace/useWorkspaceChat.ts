@@ -102,7 +102,8 @@ export function useWorkspaceChat({
     ReadonlySet<number>
   >(() => new Set());
 
-  const conversationsQuery = useConversationsQuery(currentUser !== null);
+  const currentUserId = currentUser?.id ?? null;
+  const conversationsQuery = useConversationsQuery(currentUserId);
   const conversations = currentUser ? (conversationsQuery.data ?? []) : [];
   const conversationsStatus: 'idle' | 'loading' | 'error' | 'loaded' = !currentUser
     ? 'idle'
@@ -114,7 +115,8 @@ export function useWorkspaceChat({
   const retryConversations = useCallback(() => {
     void conversationsQuery.refetch();
   }, [conversationsQuery]);
-  const deleteConversationMutation = useDeleteConversationMutation();
+  const deleteConversationMutation =
+    useDeleteConversationMutation(currentUserId);
 
   const chatSessionVersionRef = useRef(0);
   const activeConversationIdRef = useRef<number | null>(null);
@@ -235,7 +237,7 @@ export function useWorkspaceChat({
         err instanceof PortalApiError &&
         err.code === 'CONVERSATION_NOT_FOUND'
       ) {
-        void invalidateConversationsCache();
+        void invalidateConversationsCache(currentUserIdRef.current);
       }
     } finally {
       if (sessionVer === chatSessionVersionRef.current) {
@@ -393,18 +395,18 @@ export function useWorkspaceChat({
         if (convId === null) {
           const created = await createConversation();
           if (sessionVer !== chatSessionVersionRef.current) {
-            void invalidateConversationsCache();
+            void invalidateConversationsCache(currentUser.id);
             return;
           }
           convId = created.id;
           activeConversationIdRef.current = convId;
           setActiveConversationId(convId);
-          prependConversationCache(created);
+          prependConversationCache(currentUser.id, created);
         }
 
         const chatLocation = await locationPromise;
         if (sessionVer !== chatSessionVersionRef.current) {
-          void invalidateConversationsCache();
+          void invalidateConversationsCache(currentUser.id);
           return;
         }
 
@@ -415,7 +417,7 @@ export function useWorkspaceChat({
             : { content: text }
         );
         if (sessionVer !== chatSessionVersionRef.current) {
-          void invalidateConversationsCache();
+          void invalidateConversationsCache(currentUser.id);
           return;
         }
         const userMsg = mapServerMessage(
@@ -445,7 +447,7 @@ export function useWorkspaceChat({
           mapNav.handleOpenArtifact(responseArtifacts[0]);
         }
 
-        void invalidateConversationsCache();
+        void invalidateConversationsCache(currentUser.id);
       } catch (err) {
         if (sessionVer !== chatSessionVersionRef.current) return;
         setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
@@ -453,7 +455,7 @@ export function useWorkspaceChat({
           if (err.code === 'CONVERSATION_NOT_FOUND') {
             activeConversationIdRef.current = null;
             setActiveConversationId(null);
-            void invalidateConversationsCache();
+            void invalidateConversationsCache(currentUser.id);
           }
           if (err.code === 'DAILY_LIMIT_EXCEEDED') {
             updateRemainingToday(currentUser.id, 0);

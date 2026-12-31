@@ -27,18 +27,21 @@ export const queryClient = new QueryClient({
 export const queryKeys = {
   mapInfo: (useMock: boolean) => ['mapInfo', { useMock }] as const,
   buildings: (useMock: boolean) => ['buildings', { useMock }] as const,
-  conversations: () => ['conversations'] as const,
+  conversations: (userId: number | null) => ['conversations', userId] as const,
   userSettings: (userId: number | null) => ['userSettings', userId] as const,
   savedRoutes: (userId: number | null) => ['savedRoutes', userId] as const,
   todayCafeteria: () => ['todayCafeteria'] as const,
-  timetable: () => ['timetable'] as const,
-  timetableTransfers: (avoidStairs: boolean) =>
-    ['timetableTransfers', { avoidStairs }] as const,
-  nextCourse: (params: {
-    fromPlaceId?: number;
-    mode: string;
-    avoidStairs: boolean;
-  }) => ['nextCourse', params] as const,
+  timetable: (userId: number | null) => ['timetable', userId] as const,
+  timetableTransfers: (userId: number | null, avoidStairs: boolean) =>
+    ['timetableTransfers', userId, { avoidStairs }] as const,
+  nextCourse: (
+    userId: number | null,
+    params: {
+      fromPlaceId?: number;
+      mode: string;
+      avoidStairs: boolean;
+    }
+  ) => ['nextCourse', userId, params] as const,
 };
 
 /**

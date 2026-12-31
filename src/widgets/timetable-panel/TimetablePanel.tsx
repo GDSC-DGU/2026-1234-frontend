@@ -44,6 +44,7 @@ import {
 } from './timetableUtils';
 
 interface TimetablePanelProps {
+  currentUserId: number | null;
   isAuthenticated: boolean;
   authLoading: boolean;
   buildings: BuildingSummary[];
@@ -63,6 +64,7 @@ interface TimetablePanelProps {
 }
 
 export const TimetablePanel: React.FC<TimetablePanelProps> = ({
+  currentUserId,
   isAuthenticated,
   authLoading,
   buildings,
@@ -75,15 +77,15 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
   onOpenTransferRoute,
 }) => {
   const useMock = useRouteUiStore((s) => s.useMock);
-  const timetableQuery = useTimetableQuery(isAuthenticated);
+  const timetableQuery = useTimetableQuery(currentUserId, isAuthenticated);
   const liveBuildingsQuery = useLiveBuildingsQuery(isAuthenticated);
   const timetableBuildings = useMock
     ? (liveBuildingsQuery.data ?? [])
     : (liveBuildingsQuery.data ?? buildings);
-  const createCourseMutation = useCreateCourseMutation();
-  const updateCourseMutation = useUpdateCourseMutation();
-  const deleteCourseMutation = useDeleteCourseMutation();
-  const clearTimetableMutation = useClearTimetableMutation();
+  const createCourseMutation = useCreateCourseMutation(currentUserId);
+  const updateCourseMutation = useUpdateCourseMutation(currentUserId);
+  const deleteCourseMutation = useDeleteCourseMutation(currentUserId);
+  const clearTimetableMutation = useClearTimetableMutation(currentUserId);
 
   const courses = useMemo(
     () => (isAuthenticated ? (timetableQuery.data?.courses ?? []) : []),
@@ -286,7 +288,7 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
                 ),
             ];
             const settled = await Promise.allSettled(tasks);
-            await invalidateTimetableAndNextCourse();
+            await invalidateTimetableAndNextCourse(currentUserId);
             const failedCount = settled.filter(
               (r) => r.status === 'rejected'
             ).length;
@@ -344,7 +346,7 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
       const settled = await Promise.allSettled(
         courseIds.map((id) => deleteTimetableCourse(id))
       );
-      await invalidateTimetableAndNextCourse();
+      await invalidateTimetableAndNextCourse(currentUserId);
       if (editingCourseId !== null && courseIds.includes(editingCourseId)) {
         closeForm();
       }
@@ -498,12 +500,14 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
             )}
 
             <NextCourseBanner
+              currentUserId={currentUserId}
               hasCourses={courses.length > 0}
               currentLocationPlace={currentLocationPlace}
               onOpenRouteOnMap={onOpenRouteOnMap}
             />
 
             <TransfersCheckSection
+              currentUserId={currentUserId}
               hasCourses={courses.length > 0}
               onOpenTransferRoute={onOpenTransferRoute}
             />
@@ -513,7 +517,7 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
                 existingCount={courses.length}
                 existingStatus={loadStatus}
                 onSaved={async () => {
-                  await invalidateTimetableAndNextCourse();
+                  await invalidateTimetableAndNextCourse(currentUserId);
                 }}
                 onClose={() => setIsPasteOpen(false)}
               />

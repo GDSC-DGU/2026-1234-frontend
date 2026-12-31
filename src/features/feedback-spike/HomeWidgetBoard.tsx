@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { PortalApiError } from '../../shared/api/portalApi';
 import { useTodayCafeteriaQuery } from '../../shared/api/usePortalQueries';
 import { useTimetableQuery } from '../../shared/api/useTimetableQueries';
+import { getKstDay } from '../../shared/lib/kstDate';
+import { toSafeExternalUrl } from '../../shared/lib/safeUrl';
 import type { Day } from '../../shared/types/timetable';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import {
@@ -9,6 +11,10 @@ import {
   summarizeCafeteriaMenu,
 } from './cafeteriaSummary';
 import { MascotProfileSelector } from './MascotProfileSelector';
+import {
+  calculateFreshmanProgress,
+  useFreshmanChecklistStore,
+} from './useFreshmanChecklistStore';
 import {
   HOME_WIDGET_META,
   type HomeWidgetId,
@@ -21,6 +27,7 @@ import {
 } from './useSavedItemsStore';
 
 interface HomeWidgetBoardProps {
+  currentUserId: number | null;
   isAuthenticated: boolean;
   authLoading: boolean;
   authError: string | null;
@@ -30,16 +37,6 @@ interface HomeWidgetBoardProps {
   onSendMessage: (text: string) => void;
   onSignIn: () => void;
 }
-
-const WEEKDAY_MAP: Partial<Record<number, Day>> = {
-  0: 'SUN',
-  1: 'MON',
-  2: 'TUE',
-  3: 'WED',
-  4: 'THU',
-  5: 'FRI',
-  6: 'SAT',
-};
 
 const DAY_LABELS: Record<Day, string> = {
   MON: '월',
@@ -51,37 +48,8 @@ const DAY_LABELS: Record<Day, string> = {
   SUN: '일',
 };
 
-function toSafeExternalUrl(raw?: string | null): string | null {
-  if (!raw) return null;
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
-      ? parsed.toString()
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-const CHECKLIST_STORAGE_KEY = 'akobot_spike_freshman_checklist_v1';
-const CHECKLIST_TOTAL = 4;
-
-function readFreshmanProgress(): number {
-  if (typeof window === 'undefined') return 25;
-  try {
-    const raw = window.localStorage.getItem(CHECKLIST_STORAGE_KEY);
-    if (!raw) return 25;
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      return Math.min(100, Math.round((parsed.length / CHECKLIST_TOTAL) * 100));
-    }
-  } catch {
-    // ignore
-  }
-  return 25;
-}
-
 export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
+  currentUserId,
   isAuthenticated,
   authLoading,
   authError,
@@ -101,6 +69,7 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
   const resetWidgets = useHomeWidgetsStore((s) => s.resetWidgets);
 
   const savedItems = useSavedItemsStore((s) => s.items);
+  const freshmanCheckedIds = useFreshmanChecklistStore((s) => s.checkedIds);
   const mascotId = useMascotStore((s) => s.mascotId);
   const mascot = getMascotMeta(mascotId);
 
@@ -109,18 +78,17 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
   const isCafeteriaVisible = visibleWidgets.includes('cafeteria');
 
   const timetableQuery = useTimetableQuery(
+    currentUserId,
     isAuthenticated && isTimetableVisible
   );
   const cafeteriaQuery = useTodayCafeteriaQuery(isCafeteriaVisible);
   const courses = timetableQuery.data?.courses ?? [];
-  const todayDay = WEEKDAY_MAP[new Date().getDay()];
-  const todayCourses = todayDay
-    ? courses
-        .filter((c) => c.day === todayDay)
-        .sort((a, b) => a.startTime.localeCompare(b.startTime))
-    : [];
+  const todayDay = getKstDay();
+  const todayCourses = courses
+    .filter((c) => c.day === todayDay)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
 
-  const freshmanProgress = readFreshmanProgress();
+  const freshmanProgress = calculateFreshmanProgress(freshmanCheckedIds.length);
 
   const handleSearchSubmit = () => {
     const trimmed = searchValue.trim();

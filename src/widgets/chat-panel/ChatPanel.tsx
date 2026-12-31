@@ -42,6 +42,7 @@ interface ChatPanelProps {
   isLoadingConversation?: boolean;
   isDeletingActiveConversation?: boolean;
   useMock: boolean;
+  currentUserId: number | null;
   isAuthenticated: boolean;
   authLoading: boolean;
   authError: string | null;
@@ -115,6 +116,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   isLoadingConversation = false,
   isDeletingActiveConversation = false,
   useMock,
+  currentUserId,
   isAuthenticated,
   authLoading,
   authError,
@@ -249,6 +251,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         {homeLayoutMode === 'widgets' ? (
           <div className="w-full flex-1 overflow-y-auto">
             <HomeWidgetBoard
+              currentUserId={currentUserId}
               isAuthenticated={isAuthenticated}
               authLoading={authLoading}
               authError={authError}

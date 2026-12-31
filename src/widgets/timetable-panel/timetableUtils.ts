@@ -1,4 +1,5 @@
 import { formatFloorLabel } from '../../shared/api/apiClient';
+import { getKstDay } from '../../shared/lib/kstDate';
 import { Course, CourseInput, Day } from '../../shared/types/timetable';
 
 export const DAY_ORDER: Day[] = [
@@ -44,8 +45,7 @@ export const EMPTY_COURSE_FORM: CourseFormState = {
 };
 
 export function getDefaultSelectedDay(date: Date = new Date()): Day {
-  const map: Day[] = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-  const today = map[date.getDay()];
+  const today = getKstDay(date);
   return today === 'SAT' || today === 'SUN' ? 'MON' : today;
 }
 

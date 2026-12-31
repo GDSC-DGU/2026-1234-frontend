@@ -11,6 +11,7 @@ import { Icon } from '../../shared/ui/Icon';
 import { DAY_LABELS } from './timetableUtils';
 
 interface TransfersCheckSectionProps {
+  currentUserId: number | null;
   hasCourses: boolean;
   onOpenTransferRoute?: (
     transfer: TimetableTransfer,
@@ -41,6 +42,7 @@ const STATUS_META: Record<
 };
 
 export const TransfersCheckSection: React.FC<TransfersCheckSectionProps> = ({
+  currentUserId,
   hasCourses,
   onOpenTransferRoute,
 }) => {
@@ -49,7 +51,11 @@ export const TransfersCheckSection: React.FC<TransfersCheckSectionProps> = ({
   );
   const [expanded, setExpanded] = useState<boolean>(false);
 
-  const transfersQuery = useTimetableTransfersQuery(avoidStairs, hasCourses);
+  const transfersQuery = useTimetableTransfersQuery(
+    currentUserId,
+    avoidStairs,
+    hasCourses
+  );
   if (!hasCourses) return null;
 
   const data = transfersQuery.data;

@@ -1,6 +1,7 @@
 import React from 'react';
 import { isTimetableNextCourseCardUi } from '../../features/chat-assistant/navigationCards';
 import { formatFloorLabel } from '../../shared/api/apiClient';
+import { toSafeExternalUrl } from '../../shared/lib/safeUrl';
 import {
   CafeteriaMenuCardUi,
   ChatCard,
@@ -100,21 +101,6 @@ function getNextCourseRouteErrorText(code: string): string {
       return '해당 구간 경로를 찾지 못했어요. 다른 출발지를 알려주시면 다시 찾아드릴게요.';
     default:
       return '경로를 계산할 수 없어요.';
-  }
-}
-
-function toSafeExternalUrl(raw?: string | null): string | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return parsed.toString();
-    }
-    return null;
-  } catch {
-    return null;
   }
 }
 

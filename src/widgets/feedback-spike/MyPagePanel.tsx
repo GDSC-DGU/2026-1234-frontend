@@ -1,4 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import {
+  type HomeThemeKey,
+  useMyHomeProfileStore,
+} from '../../features/feedback-spike/useMyHomeProfileStore';
 import {
   SAVED_CATEGORY_LABELS,
   useSavedItemsStore,
@@ -13,6 +17,7 @@ import type { NavSectionKey } from '../../shared/types/ui';
 import { Icon } from '../../shared/ui/Icon';
 
 interface MyPagePanelProps {
+  currentUserId: number | null;
   isAuthenticated: boolean;
   displayName: string;
   isChatCollapsed?: boolean;
@@ -21,15 +26,6 @@ interface MyPagePanelProps {
   onNavigateSection: (section: NavSectionKey) => void;
   onSelectPrompt: (prompt: string) => void;
 }
-
-type HomeThemeKey = 'paper' | 'orange' | 'sand' | 'ink';
-
-interface MyHomeProfile {
-  statusMessage: string;
-  theme: HomeThemeKey;
-}
-
-const HOME_PROFILE_KEY = 'akobot_spike_my_home_v1';
 
 const HOME_THEMES: Array<{
   key: HomeThemeKey;
@@ -68,41 +64,8 @@ const HOME_THEMES: Array<{
   },
 ];
 
-function loadHomeProfile(): MyHomeProfile {
-  if (typeof window === 'undefined') {
-    return {
-      statusMessage: '오늘도 남산 언덕길 정복 중',
-      theme: 'orange',
-    };
-  }
-  try {
-    const raw = window.localStorage.getItem(HOME_PROFILE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<MyHomeProfile>;
-      return {
-        statusMessage:
-          typeof parsed.statusMessage === 'string'
-            ? parsed.statusMessage
-            : '오늘도 남산 언덕길 정복 중',
-        theme:
-          parsed.theme === 'paper' ||
-          parsed.theme === 'orange' ||
-          parsed.theme === 'sand' ||
-          parsed.theme === 'ink'
-            ? parsed.theme
-            : 'orange',
-      };
-    }
-  } catch {
-    // ignore
-  }
-  return {
-    statusMessage: '오늘도 남산 언덕길 정복 중',
-    theme: 'orange',
-  };
-}
-
 export const MyPagePanel: React.FC<MyPagePanelProps> = ({
+  currentUserId,
   isAuthenticated,
   displayName,
   isChatCollapsed = false,
@@ -111,7 +74,9 @@ export const MyPagePanel: React.FC<MyPagePanelProps> = ({
   onNavigateSection,
   onSelectPrompt,
 }) => {
-  const [profile, setProfile] = useState<MyHomeProfile>(loadHomeProfile);
+  const profile = useMyHomeProfileStore((s) => s.profile);
+  const setStatusMessage = useMyHomeProfileStore((s) => s.setStatusMessage);
+  const setTheme = useMyHomeProfileStore((s) => s.setTheme);
   const [editingStatus, setEditingStatus] = useState(false);
   const [draftStatus, setDraftStatus] = useState(profile.statusMessage);
 
@@ -120,18 +85,10 @@ export const MyPagePanel: React.FC<MyPagePanelProps> = ({
   const setMascotId = useMascotStore((s) => s.setMascotId);
   const cycleMascot = useMascotStore((s) => s.cycleMascot);
   const mascot = getMascotMeta(mascotId);
-  const timetableQuery = useTimetableQuery(isAuthenticated);
+  const timetableQuery = useTimetableQuery(currentUserId, isAuthenticated);
   const courseCount = isAuthenticated
     ? (timetableQuery.data?.courses.length ?? 0)
     : 0;
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(HOME_PROFILE_KEY, JSON.stringify(profile));
-    } catch {
-      // ignore
-    }
-  }, [profile]);
 
   const activeTheme =
     HOME_THEMES.find((t) => t.key === profile.theme) ?? HOME_THEMES[0];
@@ -141,11 +98,7 @@ export const MyPagePanel: React.FC<MyPagePanelProps> = ({
 
   const handleSaveStatus = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = draftStatus.trim();
-    setProfile((prev) => ({
-      ...prev,
-      statusMessage: trimmed || '오늘도 남산 언덕길 정복 중',
-    }));
+    setStatusMessage(draftStatus);
     setEditingStatus(false);
   };
 
@@ -253,9 +206,7 @@ export const MyPagePanel: React.FC<MyPagePanelProps> = ({
                   type="button"
                   title={`${t.label} 테마`}
                   aria-label={`${t.label} 테마`}
-                  onClick={() =>
-                    setProfile((prev) => ({ ...prev, theme: t.key }))
-                  }
+                  onClick={() => setTheme(t.key)}
                   className={`h-5 w-5 rounded-full border-0 transition-transform ${t.swatchClass} ${
                     profile.theme === t.key
                       ? 'scale-110 ring-2 ring-[#ef6c26] ring-offset-1'

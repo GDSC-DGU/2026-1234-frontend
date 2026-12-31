@@ -1,3 +1,5 @@
+import { toSafeExternalUrl } from '../../shared/lib/safeUrl';
+
 export type InlineToken =
   | { type: 'text'; text: string }
   | { type: 'bold'; text: string; children?: InlineToken[] }
@@ -16,17 +18,7 @@ export type MarkdownBlock =
   | { type: 'hr' };
 
 export function toSafeHref(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return parsed.toString();
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  return toSafeExternalUrl(raw);
 }
 
 const INLINE_PATTERN_SOURCE =
