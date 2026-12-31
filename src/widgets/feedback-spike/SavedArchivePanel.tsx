@@ -1,16 +1,30 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   SAVED_CATEGORY_LABELS,
   type SavedCategory,
   useSavedItemsStore,
 } from '../../features/feedback-spike/useSavedItemsStore';
+import { formatDurationText } from '../../shared/api/apiClient';
+import {
+  buildSharedRouteUrl,
+  SavedRouteApiError,
+} from '../../shared/api/savedRoutesApi';
+import {
+  useDeleteSavedRouteMutation,
+  useSavedRoutesQuery,
+  useStartShareSavedRouteMutation,
+  useStopShareSavedRouteMutation,
+} from '../../shared/api/useSavedRoutesQueries';
+import type { SavedRouteResponse } from '../../shared/types/api';
 import { Icon } from '../../shared/ui/Icon';
 
 interface SavedArchivePanelProps {
+  currentUserId?: number | null;
   isChatCollapsed?: boolean;
   onToggleChatCollapsed?: () => void;
   onClose: () => void;
   onSelectPrompt: (prompt: string) => void;
+  onOpenSavedRoute?: (route: SavedRouteResponse) => void;
 }
 
 const FILTER_TABS: Array<SavedCategory | 'all'> = [
@@ -29,29 +43,122 @@ const EDITABLE_CATEGORIES: SavedCategory[] = [
 ];
 
 export const SavedArchivePanel: React.FC<SavedArchivePanelProps> = ({
+  currentUserId = null,
   isChatCollapsed = false,
   onToggleChatCollapsed,
   onClose,
   onSelectPrompt,
+  onOpenSavedRoute,
 }) => {
   const items = useSavedItemsStore((s) => s.items);
   const saveItem = useSavedItemsStore((s) => s.saveItem);
   const removeItem = useSavedItemsStore((s) => s.removeItem);
   const updateCategory = useSavedItemsStore((s) => s.updateCategory);
 
+  const isAuthenticated = currentUserId !== null;
+  const savedRoutesQuery = useSavedRoutesQuery(currentUserId);
+  const deleteRouteMutation = useDeleteSavedRouteMutation(currentUserId);
+  const startShareMutation = useStartShareSavedRouteMutation(currentUserId);
+  const stopShareMutation = useStopShareSavedRouteMutation(currentUserId);
+
   const [activeTab, setActiveTab] = useState<SavedCategory | 'all'>('all');
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
   const [draftSummary, setDraftSummary] = useState('');
   const [draftCategory, setDraftCategory] = useState<SavedCategory>('shortcut');
+  const [copiedRouteId, setCopiedRouteId] = useState<number | null>(null);
+  const [routeActionError, setRouteActionError] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const serverRoutes = useMemo(
+    () => (isAuthenticated ? (savedRoutesQuery.data ?? []) : []),
+    [isAuthenticated, savedRoutesQuery.data]
+  );
+
+  // 로그인 상태에서는 경로(shortcut) 카테고리를 서버 저장 경로(/api/v1/saved-routes)로 대체한다
+  const localVisibleItems = useMemo(
+    () =>
+      isAuthenticated
+        ? items.filter((it) => it.category !== 'shortcut')
+        : items,
+    [isAuthenticated, items]
+  );
 
   const filteredItems = useMemo(
     () =>
       activeTab === 'all'
-        ? items
-        : items.filter((it) => it.category === activeTab),
-    [activeTab, items]
+        ? localVisibleItems
+        : activeTab === 'shortcut' && isAuthenticated
+        ? []
+        : localVisibleItems.filter((it) => it.category === activeTab),
+    [activeTab, isAuthenticated, localVisibleItems]
   );
+
+  const showServerRoutesSection =
+    isAuthenticated && (activeTab === 'all' || activeTab === 'shortcut');
+
+  const handleCopyShareLink = async (route: SavedRouteResponse) => {
+    setRouteActionError(null);
+    try {
+      const target = route.shareToken
+        ? route
+        : await startShareMutation.mutateAsync(route.id);
+      if (!target.shareToken) return;
+      const shareUrl = buildSharedRouteUrl(target.shareToken);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      }
+      setCopiedRouteId(route.id);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedRouteId(null);
+        copyTimerRef.current = null;
+      }, 2200);
+    } catch (err) {
+      setRouteActionError(
+        err instanceof SavedRouteApiError
+          ? err.message
+          : '공유 링크를 생성하지 못했어요.'
+      );
+    }
+  };
+
+  const handleStopShare = async (routeId: number) => {
+    setRouteActionError(null);
+    try {
+      await stopShareMutation.mutateAsync(routeId);
+      if (copiedRouteId === routeId) setCopiedRouteId(null);
+    } catch (err) {
+      setRouteActionError(
+        err instanceof SavedRouteApiError
+          ? err.message
+          : '공유를 끄지 못했어요.'
+      );
+    }
+  };
+
+  const handleDeleteServerRoute = async (routeId: number) => {
+    setRouteActionError(null);
+    try {
+      await deleteRouteMutation.mutateAsync(routeId);
+    } catch (err) {
+      setRouteActionError(
+        err instanceof SavedRouteApiError
+          ? err.message
+          : '저장한 경로를 삭제하지 못했어요.'
+      );
+    }
+  };
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,8 +233,10 @@ export const SavedArchivePanel: React.FC<SavedArchivePanelProps> = ({
         {FILTER_TABS.map((tab) => {
           const count =
             tab === 'all'
-              ? items.length
-              : items.filter((it) => it.category === tab).length;
+              ? serverRoutes.length + localVisibleItems.length
+              : tab === 'shortcut' && isAuthenticated
+              ? serverRoutes.length
+              : localVisibleItems.filter((it) => it.category === tab).length;
           const isActive = activeTab === tab;
           return (
             <button
@@ -201,7 +310,144 @@ export const SavedArchivePanel: React.FC<SavedArchivePanelProps> = ({
       )}
 
       <div className="flex-1 overflow-y-auto bg-paper px-5 py-2">
-        {filteredItems.length === 0 ? (
+        {showServerRoutesSection && (
+          <section aria-label="서버 저장 경로" className="mb-2">
+            {routeActionError && (
+              <p
+                role="alert"
+                className="mt-2 mb-2 rounded-lg bg-[#fef2f2] px-3 py-2 text-xs text-[#b91c1c]"
+              >
+                {routeActionError}
+              </p>
+            )}
+            {savedRoutesQuery.isLoading && !savedRoutesQuery.data ? (
+              <p className="py-6 text-center text-xs text-muted">
+                저장한 경로를 불러오는 중...
+              </p>
+            ) : savedRoutesQuery.isError && !savedRoutesQuery.data ? (
+              <div className="my-3 rounded-xl bg-sidebar p-3.5 text-center">
+                <p className="m-0 text-xs text-[#c2410c]">
+                  저장한 경로를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.
+                </p>
+                <button
+                  type="button"
+                  disabled={savedRoutesQuery.isFetching}
+                  onClick={() => void savedRoutesQuery.refetch()}
+                  className="mt-2 rounded-lg border-0 bg-paper px-3 py-1 text-xs font-semibold text-ink hover:bg-orange-soft hover:text-orange disabled:opacity-50"
+                >
+                  {savedRoutesQuery.isFetching ? '불러오는 중...' : '다시 시도'}
+                </button>
+              </div>
+            ) : serverRoutes.length > 0 ? (
+              <ul className="m-0 list-none p-0">
+                {serverRoutes.map((route) => {
+                  const isCopied = copiedRouteId === route.id;
+                  const optionBadges: string[] = [];
+                  if (route.options.mode === 'EASIEST') {
+                    optionBadges.push('편한 길');
+                  }
+                  if (route.options.avoidRoad) optionBadges.push('차도 회피');
+                  if (route.options.avoidStairs) optionBadges.push('계단 회피');
+                  return (
+                    <li
+                      key={`srv-route-${route.id}`}
+                      className="flex flex-col gap-2 border-b border-line py-3.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-md bg-orange-soft px-2 py-0.5 text-[11px] font-semibold text-orange">
+                              저장 경로
+                            </span>
+                            <span className="font-display text-[11px] font-semibold text-muted">
+                              {formatDurationText(route.totalSeconds)}
+                            </span>
+                            {optionBadges.map((badge) => (
+                              <span
+                                key={badge}
+                                className="rounded-md bg-sidebar px-1.5 py-0.5 text-[10px] font-medium text-[#555]"
+                              >
+                                {badge}
+                              </span>
+                            ))}
+                            {route.shareToken && (
+                              <span className="rounded-md bg-[#ecfdf5] px-1.5 py-0.5 text-[10px] font-semibold text-[#047857]">
+                                공유 중
+                              </span>
+                            )}
+                          </div>
+                          <strong className="block text-[13px] font-semibold text-ink">
+                            {route.title}
+                          </strong>
+                          <p className="mt-0.5 mb-0 text-xs text-muted">
+                            {route.from.name} → {route.to.name}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={deleteRouteMutation.isPending}
+                          onClick={() => void handleDeleteServerRoute(route.id)}
+                          aria-label="저장한 경로 삭제"
+                          className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-0 bg-transparent text-[#888] transition-colors hover:bg-[#f0f0ee] hover:text-ink disabled:opacity-40"
+                        >
+                          <Icon name="trash" size={14} />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {onOpenSavedRoute && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenSavedRoute(route)}
+                            className="inline-flex items-center gap-1 rounded-lg border-0 bg-sidebar px-2.5 py-1 text-[11px] font-semibold text-[#444] transition-colors hover:bg-orange-soft hover:text-orange"
+                          >
+                            <span>지도에서 보기</span>
+                            <Icon name="arrow" size={13} />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={startShareMutation.isPending}
+                          onClick={() => void handleCopyShareLink(route)}
+                          className={`inline-flex items-center gap-1 rounded-lg border-0 px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+                            isCopied
+                              ? 'bg-orange-soft text-orange'
+                              : 'bg-sidebar text-[#444] hover:bg-orange-soft hover:text-orange'
+                          }`}
+                        >
+                          <span>
+                            {isCopied
+                              ? '링크 복사됨'
+                              : route.shareToken
+                              ? '공유 링크 복사'
+                              : '공유 링크 만들기'}
+                          </span>
+                        </button>
+                        {route.shareToken && (
+                          <button
+                            type="button"
+                            disabled={stopShareMutation.isPending}
+                            onClick={() => void handleStopShare(route.id)}
+                            className="inline-flex items-center gap-1 rounded-lg border-0 bg-transparent px-2 py-1 text-[11px] font-medium text-muted transition-colors hover:bg-sidebar hover:text-ink disabled:opacity-50"
+                          >
+                            공유 끄기
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </section>
+        )}
+
+        {filteredItems.length === 0 &&
+        (!showServerRoutesSection ||
+          (serverRoutes.length === 0 &&
+            !savedRoutesQuery.isLoading &&
+            !savedRoutesQuery.isError)) ? (
           <div className="py-14 text-center text-xs text-muted">
             <p className="m-0 font-medium text-[#555]">
               이 카테고리에 저장된 항목이 없어요.
