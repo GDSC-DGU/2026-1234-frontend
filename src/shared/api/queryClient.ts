@@ -29,6 +29,7 @@ export const queryKeys = {
   buildings: (useMock: boolean) => ['buildings', { useMock }] as const,
   conversations: () => ['conversations'] as const,
   userSettings: (userId: number | null) => ['userSettings', userId] as const,
+  savedRoutes: (userId: number | null) => ['savedRoutes', userId] as const,
   todayCafeteria: () => ['todayCafeteria'] as const,
   timetable: () => ['timetable'] as const,
   nextCourse: (params: {

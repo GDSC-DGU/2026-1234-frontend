@@ -103,6 +103,13 @@ export interface NearestPlaceResponse {
   distancePx: number;
 }
 
+export interface RouteOptions {
+  mode: RouteMode;
+  avoidRoad: boolean;
+  avoidStairs: boolean;
+  compare?: boolean;
+}
+
 export interface RouteRequest {
   from: { placeId: number };
   to: { placeId: number };
@@ -112,6 +119,38 @@ export interface RouteRequest {
     avoidStairs?: boolean;
     compare?: boolean;
   };
+}
+
+export interface PlaceRef {
+  id: number;
+  name: string;
+}
+
+export interface SaveRouteRequest extends RouteRequest {
+  title?: string | null;
+}
+
+export interface SavedRouteResponse {
+  id: number;
+  title: string;
+  from: PlaceRef;
+  to: PlaceRef;
+  options: RouteOptions;
+  totalSeconds: number;
+  shareToken: string | null;
+  createdAt: string;
+}
+
+export interface SavedRouteListResponse {
+  items: SavedRouteResponse[];
+}
+
+export interface SharedRouteResponse {
+  title: string;
+  from: PlaceRef;
+  to: PlaceRef;
+  options: RouteOptions;
+  route: RouteResponse;
 }
 
 export interface RouteSummary {
