@@ -4,7 +4,7 @@ const TIME_RANGE_RE = /\d{1,2}:\d{2}\s*[~\-–]\s*\d{1,2}:\d{2}/;
 const NON_MENU_KEYWORD_RE =
   /(운영\s*시간|배식\s*시간|휴게\s*시간|브레이크\s*타임|break\s*time|라스트\s*오더|last\s*order|원산지)/i;
 const DECORATIVE_LINE_RE = /^[*=\-~_·•─━\s]+$/;
-const WRAPPED_HEADER_RE = /^[-*=<[【]\s*[^-*=<>[\]【】]+?\s*[-*=>\]】]$/;
+const WRAPPED_HEADER_RE = /^[-*=<[【]+\s*[^-*=<>[\]【】]+?\s*[-*=>\]】]+$/;
 const PAREN_ORIGIN_LINE_RE = /^\([^)]+\)$/;
 
 export function formatShortDate(isoDate: string): string {

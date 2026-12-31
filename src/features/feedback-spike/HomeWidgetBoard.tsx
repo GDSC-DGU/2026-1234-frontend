@@ -152,7 +152,17 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
           </section>
         );
 
-      case 'timetable':
+      case 'timetable': {
+        const timetableBadge = !isAuthenticated
+          ? { text: '로그인 필요', className: 'bg-orange-soft text-orange' }
+          : timetableQuery.isLoading && !timetableQuery.data
+            ? { text: '불러오는 중', className: 'bg-paper text-muted' }
+            : timetableQuery.isError && !timetableQuery.data
+              ? { text: '조회 실패', className: 'bg-paper text-[#c2410c]' }
+              : {
+                  text: `${courses.length}과목`,
+                  className: 'bg-orange-soft text-orange',
+                };
         return (
           <section
             key={id}
@@ -164,8 +174,10 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
                 <span className="text-xs font-bold text-ink">
                   {todayDay ? `오늘(${DAY_LABELS[todayDay]}) 시간표` : '내 시간표'}
                 </span>
-                <span className="rounded-full bg-orange-soft px-2 py-0.5 text-[10px] font-semibold text-orange">
-                  {isAuthenticated ? `${courses.length}과목` : '로그인 필요'}
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${timetableBadge.className}`}
+                >
+                  {timetableBadge.text}
                 </span>
               </div>
 
@@ -251,6 +263,7 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
             </button>
           </section>
         );
+      }
 
       case 'archive':
         return (
