@@ -2,9 +2,12 @@ import React, { useState } from 'react';
 import { PortalApiError } from '../../shared/api/portalApi';
 import { useTodayCafeteriaQuery } from '../../shared/api/usePortalQueries';
 import { useTimetableQuery } from '../../shared/api/useTimetableQueries';
-import type { CafeteriaEntry } from '../../shared/types/portal';
 import type { Day } from '../../shared/types/timetable';
 import { Icon, type IconName } from '../../shared/ui/Icon';
+import {
+  formatShortDate,
+  summarizeCafeteriaMenu,
+} from './cafeteriaSummary';
 import { MascotProfileSelector } from './MascotProfileSelector';
 import {
   HOME_WIDGET_META,
@@ -60,31 +63,6 @@ function toSafeExternalUrl(raw?: string | null): string | null {
   }
 }
 
-function formatShortDate(isoDate: string): string {
-  const parts = isoDate.split('-');
-  if (parts.length !== 3) return isoDate;
-  return `${Number(parts[1])}/${Number(parts[2])}`;
-}
-
-function summarizeCafeteriaMenu(entry: CafeteriaEntry): {
-  summary: string;
-  mealLabel: string;
-} {
-  if (entry.closed || entry.meals.length === 0) {
-    return { summary: '오늘은 운영하지 않아요.', mealLabel: '휴무' };
-  }
-  const primary = entry.meals[0];
-  const firstLine = primary.menu
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .find((line) => line.length > 0);
-  const label = primary.corner ? `${primary.corner} · ` : '';
-  return {
-    summary: firstLine ? `${label}${firstLine}` : '메뉴 준비 중',
-    mealLabel: primary.meal,
-  };
-}
-
 const CHECKLIST_STORAGE_KEY = 'akobot_spike_freshman_checklist_v1';
 const CHECKLIST_TOTAL = 4;
 
@@ -126,8 +104,14 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
   const mascotId = useMascotStore((s) => s.mascotId);
   const mascot = getMascotMeta(mascotId);
 
-  const timetableQuery = useTimetableQuery(isAuthenticated);
-  const cafeteriaQuery = useTodayCafeteriaQuery();
+  const visibleWidgets = order.filter((id) => enabled.includes(id));
+  const isTimetableVisible = visibleWidgets.includes('timetable');
+  const isCafeteriaVisible = visibleWidgets.includes('cafeteria');
+
+  const timetableQuery = useTimetableQuery(
+    isAuthenticated && isTimetableVisible
+  );
+  const cafeteriaQuery = useTodayCafeteriaQuery(isCafeteriaVisible);
   const courses = timetableQuery.data?.courses ?? [];
   const todayDay = WEEKDAY_MAP[new Date().getDay()];
   const todayCourses = todayDay
@@ -137,7 +121,6 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
     : [];
 
   const freshmanProgress = readFreshmanProgress();
-  const visibleWidgets = order.filter((id) => enabled.includes(id));
 
   const handleSearchSubmit = () => {
     const trimmed = searchValue.trim();
@@ -237,6 +220,24 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
                       {authError}
                     </p>
                   )}
+                </div>
+              ) : timetableQuery.isLoading && !timetableQuery.data ? (
+                <p className="m-0 rounded-xl bg-paper px-3 py-3 text-xs text-muted">
+                  오늘 시간표를 불러오는 중...
+                </p>
+              ) : timetableQuery.isError && !timetableQuery.data ? (
+                <div className="rounded-xl bg-paper p-3 text-left">
+                  <p className="m-0 text-xs text-[#c2410c]">
+                    시간표를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={timetableQuery.isFetching}
+                    onClick={() => void timetableQuery.refetch()}
+                    className="mt-2 inline-flex items-center gap-1 rounded-lg border-0 bg-sidebar px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-orange-soft hover:text-orange disabled:opacity-50"
+                  >
+                    {timetableQuery.isFetching ? '불러오는 중...' : '다시 시도'}
+                  </button>
                 </div>
               ) : todayCourses.length === 0 ? (
                 <p className="m-0 rounded-xl bg-paper px-3 py-3 text-xs text-muted">
@@ -366,26 +367,29 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
                         : 'bg-paper text-muted'
                     }`}
                   >
-                    {data.stale ? '이전 메뉴' : formatShortDate(data.date)}
+                    {data.stale
+                      ? `이전 메뉴 (${formatShortDate(data.date)})`
+                      : formatShortDate(data.date)}
                   </span>
                 )}
               </div>
 
-              {cafeteriaQuery.isLoading ? (
+              {cafeteriaQuery.isLoading && !data ? (
                 <p className="m-0 rounded-xl bg-paper px-3 py-3 text-xs text-muted">
                   오늘의 상록원 메뉴를 불러오는 중...
                 </p>
-              ) : cafeteriaQuery.isError ? (
+              ) : cafeteriaQuery.isError && !data ? (
                 <div className="rounded-xl bg-paper p-3 text-left">
                   <p className="m-0 text-xs text-[#c2410c]">
                     {cafeteriaErrorMessage}
                   </p>
                   <button
                     type="button"
+                    disabled={cafeteriaQuery.isFetching}
                     onClick={() => void cafeteriaQuery.refetch()}
-                    className="mt-2 inline-flex items-center gap-1 rounded-lg border-0 bg-sidebar px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-orange-soft hover:text-orange"
+                    className="mt-2 inline-flex items-center gap-1 rounded-lg border-0 bg-sidebar px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-orange-soft hover:text-orange disabled:opacity-50"
                   >
-                    다시 시도
+                    {cafeteriaQuery.isFetching ? '불러오는 중...' : '다시 시도'}
                   </button>
                 </div>
               ) : !hasOpenCafeteria && data?.note ? (
