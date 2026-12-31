@@ -84,6 +84,11 @@ export function useWorkspaceChat({
   const openTimetableArtifact = useWorkspaceUiStore(
     (s) => s.openTimetableArtifact
   );
+  const openArchiveArtifact = useWorkspaceUiStore((s) => s.openArchiveArtifact);
+  const openFreshmanArtifact = useWorkspaceUiStore(
+    (s) => s.openFreshmanArtifact
+  );
+  const openMyPageArtifact = useWorkspaceUiStore((s) => s.openMyPageArtifact);
   const clearActiveArtifactView = useWorkspaceUiStore(
     (s) => s.clearActiveArtifactView
   );
@@ -159,6 +164,21 @@ export function useWorkspaceChat({
 
     if (section === 'timetable') {
       openTimetableArtifact();
+      return;
+    }
+
+    if (section === 'archive') {
+      openArchiveArtifact();
+      return;
+    }
+
+    if (section === 'freshman') {
+      openFreshmanArtifact();
+      return;
+    }
+
+    if (section === 'mypage') {
+      openMyPageArtifact();
       return;
     }
 

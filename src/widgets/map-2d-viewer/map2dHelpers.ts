@@ -28,6 +28,21 @@ export function makePinEl(variant: 'pin-from' | 'pin-to'): HTMLElement {
   return wrap;
 }
 
+export function makeMascotStepPinEl(
+  src: string,
+  alt: string,
+  variant: 'full' | 'badge'
+): HTMLElement {
+  const wrap = makeEl(`map2d-mascot-step map2d-mascot-step-${variant}`);
+  const img = document.createElement('img');
+  img.src = src;
+  img.alt = alt;
+  img.className = 'map2d-mascot-step-img';
+  img.draggable = false;
+  wrap.appendChild(img);
+  return wrap;
+}
+
 // 현재 위치 파란 점 + 펄스 링
 export function makeUserLocationEl(): HTMLElement {
   const wrap = makeEl('map2d-user-loc');

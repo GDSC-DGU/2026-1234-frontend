@@ -2,6 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { RouteMode } from '../../shared/types/api';
 import type { ChatArtifactPayload } from '../../shared/types/ui';
 import { Icon, type IconName } from '../../shared/ui/Icon';
+import { useSavedItemsStore } from '../../features/feedback-spike/useSavedItemsStore';
+import {
+  getMascotMeta,
+  useMascotStore,
+} from '../../features/feedback-spike/useMascotStore';
+import { MascotProfileSelector } from '../../features/feedback-spike/MascotProfileSelector';
+import { HomeWidgetBoard } from '../../features/feedback-spike/HomeWidgetBoard';
+import { useHomeWidgetsStore } from '../../features/feedback-spike/useHomeWidgetsStore';
 import { ChatLoadingIndicator } from './ChatLoadingIndicator';
 import { ChatMarkdown } from './ChatMarkdown';
 import { ComposerMetaBar } from './ComposerMetaBar';
@@ -128,6 +136,13 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const prevUserCountRef = useRef(0);
   const prevLoadingConversationRef = useRef(isLoadingConversation);
   const [anchorLatestTurn, setAnchorLatestTurn] = useState(false);
+  const savedItems = useSavedItemsStore((s) => s.items);
+  const saveArchiveItem = useSavedItemsStore((s) => s.saveItem);
+  const mascotId = useMascotStore((s) => s.mascotId);
+  const cycleMascot = useMascotStore((s) => s.cycleMascot);
+  const mascot = getMascotMeta(mascotId);
+  const homeLayoutMode = useHomeWidgetsStore((s) => s.layoutMode);
+  const setHomeLayoutMode = useHomeWidgetsStore((s) => s.setLayoutMode);
 
   const userMessageCount = messages.reduce(
     (count, m) => (m.role === 'user' ? count + 1 : count),
@@ -189,67 +204,123 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
   if (messages.length === 0) {
     return (
-      <main className="chat-main empty-chat">
+      <main className="chat-main empty-chat flex-col justify-start">
         {isLoadingConversation && (
           <div className="conversation-loading-bar" role="status">
             대화 내용을 불러오고 있어요...
           </div>
         )}
-        <div className="empty-content">
-          <h1>
-            캠퍼스에서 무엇을
-            <br />
-            도와드릴까요?
-          </h1>
-          <p className="lead">
-            길안내부터 학식과 학사 일정까지,
-            <br className="desktop-only" /> 아코봇이 빠르게 찾아드릴게요.
-          </p>
 
-          {!isAuthenticated && (
-            <div className="auth-cta-bar">
-              <button
-                type="button"
-                className="google-login-btn"
-                disabled={authLoading}
-                onClick={onSignIn}
-              >
-                <span>
-                  {authLoading
-                    ? '로그인 상태 확인 중...'
-                    : 'Google 계정으로 로그인하고 AI 채팅 시작'}
-                </span>
-                <Icon name="arrow" size={16} />
-              </button>
-              {authError && (
-                <p className="auth-error-text" role="alert">
-                  {authError}
-                </p>
-              )}
-            </div>
-          )}
-
-          <Composer
-            disabled={isInputBusy}
-            placeholder={composerPlaceholder}
-            onSubmit={onSendMessage}
-          />
-          <div className="suggestions">
-            {suggestions.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                onClick={() => onSendMessage(item.label)}
-                disabled={isInputBusy}
-              >
-                <Icon name={item.icon} size={18} />
-                <span>{item.label}</span>
-                <Icon name="arrow" size={16} />
-              </button>
-            ))}
+        <div className="flex w-full shrink-0 justify-center pt-3 pb-1">
+          <div
+            className="inline-flex items-center gap-1 rounded-full bg-sidebar p-1"
+            role="tablist"
+            aria-label="홈 화면 구성 전환"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={homeLayoutMode === 'classic'}
+              onClick={() => setHomeLayoutMode('classic')}
+              className={`rounded-full border-0 px-3 py-1 text-xs font-semibold transition-colors ${
+                homeLayoutMode === 'classic'
+                  ? 'bg-paper text-ink shadow-xs'
+                  : 'bg-transparent text-muted hover:text-ink'
+              }`}
+            >
+              기본 홈
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={homeLayoutMode === 'widgets'}
+              onClick={() => setHomeLayoutMode('widgets')}
+              className={`rounded-full border-0 px-3 py-1 text-xs font-semibold transition-colors ${
+                homeLayoutMode === 'widgets'
+                  ? 'bg-orange text-paper shadow-xs'
+                  : 'bg-transparent text-muted hover:text-ink'
+              }`}
+            >
+              위젯 홈
+            </button>
           </div>
         </div>
-        <ComposerMetaBar remainingToday={remainingToday} />
+
+        {homeLayoutMode === 'widgets' ? (
+          <div className="w-full flex-1 overflow-y-auto">
+            <HomeWidgetBoard
+              isAuthenticated={isAuthenticated}
+              authLoading={authLoading}
+              authError={authError}
+              isInputBusy={isInputBusy}
+              composerPlaceholder={composerPlaceholder}
+              suggestions={suggestions}
+              onSendMessage={onSendMessage}
+              onSignIn={onSignIn}
+            />
+          </div>
+        ) : (
+          <div className="flex w-full flex-1 items-center justify-center overflow-y-auto py-4">
+            <div className="empty-content">
+              <MascotProfileSelector />
+              <h1>
+                캠퍼스에서 무엇을
+                <br />
+                도와드릴까요?
+              </h1>
+              <p className="lead">
+                길안내부터 학식과 학사 일정까지,
+                <br className="desktop-only" /> 아코봇이 빠르게 찾아드릴게요.
+              </p>
+
+              {!isAuthenticated && (
+                <div className="auth-cta-bar">
+                  <button
+                    type="button"
+                    className="google-login-btn"
+                    disabled={authLoading}
+                    onClick={onSignIn}
+                  >
+                    <span>
+                      {authLoading
+                        ? '로그인 상태 확인 중...'
+                        : 'Google 계정으로 로그인하고 AI 채팅 시작'}
+                    </span>
+                    <Icon name="arrow" size={16} />
+                  </button>
+                  {authError && (
+                    <p className="auth-error-text" role="alert">
+                      {authError}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <Composer
+                disabled={isInputBusy}
+                placeholder={composerPlaceholder}
+                onSubmit={onSendMessage}
+              />
+              <div className="suggestions">
+                {suggestions.map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => onSendMessage(item.label)}
+                    disabled={isInputBusy}
+                  >
+                    <Icon name={item.icon} size={18} />
+                    <span>{item.label}</span>
+                    <Icon name="arrow" size={16} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+        <div className="w-full shrink-0 bg-paper px-5 pb-3 pt-1">
+          <ComposerMetaBar remainingToday={remainingToday} compact />
+        </div>
       </main>
     );
   }
@@ -279,9 +350,19 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           msg.isError ? 'assistant-message-error' : ''
         }`}
       >
-        <span className="assistant-avatar" aria-hidden="true">
-          A
-        </span>
+        <button
+          type="button"
+          className="assistant-avatar spike-avatar-btn"
+          onClick={cycleMascot}
+          title={`${mascot.name} · 클릭해서 캐릭터 바꾸기`}
+          aria-label={`캐릭터 ${mascot.name}, 클릭해서 바꾸기`}
+        >
+          <img
+            src={mascot.src}
+            alt={mascot.name}
+            className="spike-avatar-img"
+          />
+        </button>
         <div className="assistant-body">
           <ChatMarkdown text={msg.text} isError={msg.isError} />
 
@@ -359,6 +440,33 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                   {s}
                 </button>
               ))}
+            </div>
+          )}
+
+          {!msg.isError && msg.text.trim().length > 0 && (
+            <div style={{ marginTop: 8 }}>
+              {(() => {
+                const snippetTitle = msg.text.trim().split('\n')[0].slice(0, 36);
+                const alreadySaved = savedItems.some(
+                  (it) => it.category === 'chat' && it.title === snippetTitle
+                );
+                return (
+                  <button
+                    type="button"
+                    className="assistant-suggestion-chip"
+                    onClick={() =>
+                      saveArchiveItem({
+                        category: 'chat',
+                        title: snippetTitle,
+                        summary: msg.text.trim().slice(0, 120),
+                        prompt: snippetTitle,
+                      })
+                    }
+                  >
+                    {alreadySaved ? '★ 저장됨' : '☆ 대화 저장'}
+                  </button>
+                );
+              })()}
             </div>
           )}
         </div>
