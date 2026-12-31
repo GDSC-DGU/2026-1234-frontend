@@ -5,6 +5,15 @@ import {
   formatFloorLabel,
   formatStepActionLabel,
 } from '../../shared/api/apiClient';
+import {
+  buildSharedRouteUrl,
+  SavedRouteApiError,
+} from '../../shared/api/savedRoutesApi';
+import {
+  useSavedRoutesQuery,
+  useSaveRouteMutation,
+  useStartShareSavedRouteMutation,
+} from '../../shared/api/useSavedRoutesQueries';
 import { useRouteUiStore } from '../../shared/store/useRouteUiStore';
 import { useWorkspaceUiStore } from '../../shared/store/useWorkspaceUiStore';
 import type {
@@ -22,6 +31,7 @@ import { BuildingDetailPanel } from '../../widgets/building-detail/BuildingDetai
 import { Map2DViewer } from '../../widgets/map-2d-viewer/Map2DViewer';
 
 interface MapArtifactPanelProps {
+  currentUserId?: number | null;
   mapInfo: MapInfoResponse;
   buildings: BuildingSummary[];
   landmarks: PlaceSummary[];
@@ -52,6 +62,7 @@ interface MapArtifactPanelProps {
 }
 
 export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
+  currentUserId = null,
   mapInfo,
   buildings,
   landmarks,
@@ -80,6 +91,8 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
   const fromPlace = useRouteUiStore((s) => s.fromPlace);
   const toPlace = useRouteUiStore((s) => s.toPlace);
   const mode = useRouteUiStore((s) => s.mode);
+  const avoidRoad = useRouteUiStore((s) => s.avoidRoad);
+  const avoidStairs = useRouteUiStore((s) => s.avoidStairs);
   const activeStepIndex = useRouteUiStore((s) => s.activeStepIndex);
   const mapPickTarget = useRouteUiStore((s) => s.mapPickTarget);
   const setActiveStepIndex = useRouteUiStore((s) => s.setActiveStepIndex);
@@ -88,16 +101,121 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
   const isStepsSheetOpen = useWorkspaceUiStore((s) => s.isStepsSheetOpen);
   const savedItems = useSavedItemsStore((s) => s.items);
   const saveArchiveItem = useSavedItemsStore((s) => s.saveItem);
+  const canUseServerSavedRoutes = currentUserId !== null && !useMock;
+  const savedRoutesQuery = useSavedRoutesQuery(
+    canUseServerSavedRoutes ? currentUserId : null
+  );
+  const saveRouteMutation = useSaveRouteMutation(currentUserId);
+  const startShareMutation = useStartShareSavedRouteMutation(currentUserId);
+  const [routeShareNotice, setRouteShareNotice] = useState<string | null>(null);
+  const shareNoticeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (shareNoticeTimerRef.current !== null) {
+        window.clearTimeout(shareNoticeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showShareNotice = (msg: string) => {
+    setRouteShareNotice(msg);
+    if (shareNoticeTimerRef.current !== null) {
+      window.clearTimeout(shareNoticeTimerRef.current);
+    }
+    shareNoticeTimerRef.current = window.setTimeout(() => {
+      setRouteShareNotice(null);
+      shareNoticeTimerRef.current = null;
+    }, 2400);
+  };
+
+  const matchedServerSavedRoute =
+    canUseServerSavedRoutes && routeResult && fromPlace && toPlace
+      ? (savedRoutesQuery.data ?? []).find(
+          (r) =>
+            r.from.id === fromPlace.id &&
+            r.to.id === toPlace.id &&
+            r.options.mode === mode &&
+            r.options.avoidRoad === avoidRoad &&
+            r.options.avoidStairs === avoidStairs
+        ) ?? null
+      : null;
+
   const routeSaveTitle =
     routeResult && fromPlace && toPlace
       ? `${fromPlace.name} → ${toPlace.name}`
       : null;
-  const isCurrentRouteSaved = Boolean(
-    routeSaveTitle &&
-      savedItems.some(
-        (it) => it.category === 'shortcut' && it.title === routeSaveTitle
-      )
-  );
+  const isCurrentRouteSaved = canUseServerSavedRoutes
+    ? matchedServerSavedRoute !== null
+    : Boolean(
+        routeSaveTitle &&
+          savedItems.some(
+            (it) => it.category === 'shortcut' && it.title === routeSaveTitle
+          )
+      );
+
+  const handleSaveCurrentRoute = async () => {
+    if (!routeResult || !fromPlace || !toPlace || !routeSaveTitle) return;
+    if (!canUseServerSavedRoutes) {
+      saveArchiveItem({
+        category: 'shortcut',
+        title: routeSaveTitle,
+        summary: `${formatDurationText(
+          routeResult.summary.totalSeconds
+        )} · ${routeResult.summary.totalKcal} kcal`,
+        prompt: `${fromPlace.name}에서 ${toPlace.name} 가는 길 알려줘`,
+      });
+      return;
+    }
+    try {
+      await saveRouteMutation.mutateAsync({
+        from: { placeId: fromPlace.id },
+        to: { placeId: toPlace.id },
+        options: { mode, avoidRoad, avoidStairs },
+        title: routeSaveTitle,
+      });
+      showShareNotice('저장함에 경로를 저장했어요.');
+    } catch (err) {
+      showShareNotice(
+        err instanceof SavedRouteApiError
+          ? err.message
+          : '경로를 저장하지 못했어요.'
+      );
+    }
+  };
+
+  const handleShareCurrentRoute = async () => {
+    if (!canUseServerSavedRoutes || !routeResult || !fromPlace || !toPlace) {
+      return;
+    }
+    try {
+      const saved =
+        matchedServerSavedRoute ??
+        (await saveRouteMutation.mutateAsync({
+          from: { placeId: fromPlace.id },
+          to: { placeId: toPlace.id },
+          options: { mode, avoidRoad, avoidStairs },
+          title: routeSaveTitle,
+        }));
+      const shared = saved.shareToken
+        ? saved
+        : await startShareMutation.mutateAsync(saved.id);
+      if (!shared.shareToken) return;
+      const shareUrl = buildSharedRouteUrl(shared.shareToken);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        showShareNotice('공유 링크를 복사했어요.');
+      } else {
+        showShareNotice(shareUrl);
+      }
+    } catch (err) {
+      showShareNotice(
+        err instanceof SavedRouteApiError
+          ? err.message
+          : '공유 링크를 만들지 못했어요.'
+      );
+    }
+  };
   const isSearchOpen = useWorkspaceUiStore((s) => s.isSearchOpen);
   const artifactTitle = useWorkspaceUiStore((s) => s.artifactTitle);
   const artifactSubtitle = useWorkspaceUiStore((s) => s.artifactSubtitle);
@@ -264,24 +382,43 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
                 도착 찍기
               </button>
               {routeSaveTitle && routeResult && (
-                <button
-                  type="button"
-                  className={
-                    isCurrentRouteSaved ? 'pick-pill active' : 'pick-pill'
-                  }
-                  onClick={() =>
-                    saveArchiveItem({
-                      category: 'shortcut',
-                      title: routeSaveTitle,
-                      summary: `${formatDurationText(
-                        routeResult.summary.totalSeconds
-                      )} · ${routeResult.summary.totalKcal} kcal`,
-                      prompt: `${fromPlace?.name}에서 ${toPlace?.name} 가는 길 알려줘`,
-                    })
-                  }
-                >
-                  {isCurrentRouteSaved ? '저장됨' : '경로 저장'}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={saveRouteMutation.isPending}
+                    className={
+                      isCurrentRouteSaved ? 'pick-pill active' : 'pick-pill'
+                    }
+                    onClick={() => void handleSaveCurrentRoute()}
+                  >
+                    {saveRouteMutation.isPending
+                      ? '저장 중...'
+                      : isCurrentRouteSaved
+                      ? '저장됨'
+                      : '경로 저장'}
+                  </button>
+                  {canUseServerSavedRoutes && (
+                    <button
+                      type="button"
+                      disabled={
+                        saveRouteMutation.isPending ||
+                        startShareMutation.isPending
+                      }
+                      className={
+                        matchedServerSavedRoute?.shareToken
+                          ? 'pick-pill active'
+                          : 'pick-pill'
+                      }
+                      onClick={() => void handleShareCurrentRoute()}
+                    >
+                      {startShareMutation.isPending
+                        ? '공유 중...'
+                        : matchedServerSavedRoute?.shareToken
+                        ? '링크 복사'
+                        : '링크 공유'}
+                    </button>
+                  )}
+                </>
               )}
               {hasSideContent && (
                 <button
@@ -373,7 +510,9 @@ export const MapArtifactPanel: React.FC<MapArtifactPanelProps> = ({
                 userLocationAccuracyPx={userLocation.accuracyPx}
                 userLocationStatus={userLocation.status}
                 userLocationMessage={
-                  liveTrackingNotice ?? userLocation.statusMessage
+                  routeShareNotice ??
+                  liveTrackingNotice ??
+                  userLocation.statusMessage
                 }
                 userLocationPanSeq={userLocation.panRequestSeq}
                 onRequestUserLocation={userLocation.requestLocation}

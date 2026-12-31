@@ -3,6 +3,11 @@ import { AccountSessionModal } from '../features/auth/AccountSessionModal';
 import { useAuthSession } from '../features/auth/useAuthSession';
 import { createId } from '../features/chat-assistant/chatReplyFormatters';
 import { useUserSettingsSync } from '../features/feedback-spike/useUserSettingsSync';
+import {
+  fetchSharedRoute,
+  readSharedRouteTokenFromSearch,
+  SavedRouteApiError,
+} from '../shared/api/savedRoutesApi';
 import { useRouteUiStore } from '../shared/store/useRouteUiStore';
 import { useWorkspaceUiStore } from '../shared/store/useWorkspaceUiStore';
 import { Icon } from '../shared/ui/Icon';
@@ -142,6 +147,41 @@ export const GuideWorkspacePage: React.FC = () => {
   useEffect(() => {
     resetChatSessionRef.current = chat.resetChatSession;
   }, [chat.resetChatSession]);
+
+  // 공유 링크(?sharedRoute=<token>)로 진입 시 비로그인 상태에서도 해당 경로를 지도에 연다
+  const openSharedRouteRef = useRef(mapNav.handleOpenSharedRoute);
+  const setMapArtifactErrorRef = useRef(mapNav.setArtifactError);
+  useEffect(() => {
+    openSharedRouteRef.current = mapNav.handleOpenSharedRoute;
+    setMapArtifactErrorRef.current = mapNav.setArtifactError;
+  }, [mapNav.handleOpenSharedRoute, mapNav.setArtifactError]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const token = readSharedRouteTokenFromSearch(window.location.search);
+    if (!token) return;
+    let cancelled = false;
+    void fetchSharedRoute(token)
+      .then((shared) => {
+        if (cancelled) return;
+        openSharedRouteRef.current(shared);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const ui = useWorkspaceUiStore.getState();
+        ui.setArtifactTitle('공유받은 경로');
+        ui.setArtifactSubtitle('');
+        ui.setArtifact('map');
+        setMapArtifactErrorRef.current(
+          err instanceof SavedRouteApiError
+            ? err.message
+            : '공유받은 경로를 불러오지 못했어요.'
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const closeArtifact = () => {
     closeWorkspaceArtifact();
@@ -292,6 +332,7 @@ export const GuideWorkspacePage: React.FC = () => {
             <Suspense fallback={<ArtifactLoadingFallback />}>
               {artifact === 'map' && (
                 <MapArtifactPanel
+                  currentUserId={auth.currentUser?.id ?? null}
                   mapInfo={mapNav.mapInfo}
                   buildings={mapNav.buildings}
                   landmarks={mapNav.landmarks}
@@ -361,11 +402,15 @@ export const GuideWorkspacePage: React.FC = () => {
 
               {artifact === 'archive' && (
                 <SavedArchivePanel
+                  currentUserId={auth.currentUser?.id ?? null}
                   isChatCollapsed={isDesktopChatCollapsed}
                   onToggleChatCollapsed={toggleDesktopChatCollapsed}
                   onClose={requestClose}
                   onSelectPrompt={(prompt) =>
                     void chat.handleSendMessage(prompt)
+                  }
+                  onOpenSavedRoute={(route) =>
+                    void mapNav.handleOpenSavedRoute(route)
                   }
                 />
               )}
