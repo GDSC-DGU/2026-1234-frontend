@@ -7,6 +7,7 @@ import {
   createTimetableCourse,
   deleteTimetableCourse,
   fetchMyTimetable,
+  fetchMyTransfers,
   fetchNextCourse,
   updateTimetableCourse,
 } from './timetableApi';
@@ -16,6 +17,7 @@ export function invalidateTimetableAndNextCourse(): Promise<void[]> {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: queryKeys.timetable() }),
     queryClient.invalidateQueries({ queryKey: ['nextCourse'] }),
+    queryClient.invalidateQueries({ queryKey: ['timetableTransfers'] }),
   ]);
 }
 
@@ -38,6 +40,18 @@ export function useNextCourseQuery(
   return useQuery({
     queryKey: queryKeys.nextCourse(params),
     queryFn: () => fetchNextCourse(params),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useTimetableTransfersQuery(
+  avoidStairs: boolean,
+  enabled: boolean
+) {
+  return useQuery({
+    queryKey: queryKeys.timetableTransfers(avoidStairs),
+    queryFn: () => fetchMyTransfers({ avoidStairs }),
     enabled,
     staleTime: 60_000,
   });
@@ -90,6 +104,7 @@ export function useClearTimetableMutation() {
         updatedAt: null,
       });
       queryClient.removeQueries({ queryKey: ['nextCourse'] });
+      queryClient.removeQueries({ queryKey: ['timetableTransfers'] });
     },
   });
 }

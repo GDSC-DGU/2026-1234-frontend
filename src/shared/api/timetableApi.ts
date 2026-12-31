@@ -6,6 +6,7 @@ import {
   ParseTimetableResponse,
   TimetableErrorCode,
   TimetableResponse,
+  TransfersResponse,
 } from '../types/timetable';
 import { createAuthorizedJsonClient } from './authFetch';
 
@@ -76,6 +77,20 @@ export async function fetchNextCourse(
   const qs = params.toString();
   return requestTimetableJson<NextCourseResponse>(
     qs ? `/timetables/me/next?${qs}` : '/timetables/me/next'
+  );
+}
+
+// GET /timetables/me/transfers (쉬는 시간 30분 이하 연강 이동 시간 체크)
+export async function fetchMyTransfers(options?: {
+  avoidStairs?: boolean;
+}): Promise<TransfersResponse> {
+  const params = new URLSearchParams();
+  if (options?.avoidStairs !== undefined) {
+    params.set('avoidStairs', String(options.avoidStairs));
+  }
+  const qs = params.toString();
+  return requestTimetableJson<TransfersResponse>(
+    qs ? `/timetables/me/transfers?${qs}` : '/timetables/me/transfers'
   );
 }
 

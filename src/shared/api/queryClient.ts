@@ -32,6 +32,8 @@ export const queryKeys = {
   savedRoutes: (userId: number | null) => ['savedRoutes', userId] as const,
   todayCafeteria: () => ['todayCafeteria'] as const,
   timetable: () => ['timetable'] as const,
+  timetableTransfers: (avoidStairs: boolean) =>
+    ['timetableTransfers', { avoidStairs }] as const,
   nextCourse: (params: {
     fromPlaceId?: number;
     mode: string;

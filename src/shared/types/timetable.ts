@@ -63,7 +63,8 @@ export interface ParseTimetableResponse {
 export type NextCourseOriginSource =
   | 'REQUEST'
   | 'CURRENT_CLASS'
-  | 'PREVIOUS_CLASS';
+  | 'PREVIOUS_CLASS'
+  | 'CURRENT_LOCATION';
 
 export interface NextCourseOrigin {
   placeId: number;
@@ -85,5 +86,24 @@ export interface NextCourseResponse {
   origin: NextCourseOrigin | null;
   route: RouteResponse | null;
   routeError: string | null;
+  message: string;
+}
+
+export type TransferStatus = 'OK' | 'TIGHT' | 'LATE' | 'UNKNOWN';
+
+export interface TimetableTransfer {
+  day: Day;
+  fromCourse: Course;
+  toCourse: Course;
+  breakMinutes: number;
+  walkSeconds: number | null;
+  status: TransferStatus;
+  routeError: string | null;
+  approximate: boolean;
+  message: string;
+}
+
+export interface TransfersResponse {
+  transfers: TimetableTransfer[];
   message: string;
 }
