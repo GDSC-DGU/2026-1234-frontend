@@ -936,6 +936,10 @@ export function useMapNavigation({
         avoidStairs: saved.options.avoidStairs,
       });
       setSelectedBuilding(null);
+      setRouteResult(null);
+      setFromPlace(null);
+      setToPlace(null);
+      setActiveStepIndex(null);
       setIsRouteLoading(true);
       setArtifactError(null);
       openRouteArtifact({
@@ -945,16 +949,19 @@ export function useMapNavigation({
       });
 
       try {
-        const res = await calculateRoute({
-          from: { placeId: saved.from.id },
-          to: { placeId: saved.to.id },
-          options: {
-            mode: saved.options.mode,
-            avoidRoad: saved.options.avoidRoad,
-            avoidStairs: saved.options.avoidStairs,
-            compare: true,
+        const res = await calculateRoute(
+          {
+            from: { placeId: saved.from.id },
+            to: { placeId: saved.to.id },
+            options: {
+              mode: saved.options.mode,
+              avoidRoad: saved.options.avoidRoad,
+              avoidStairs: saved.options.avoidStairs,
+              compare: true,
+            },
           },
-        });
+          { forceLive: true }
+        );
         if (reqId !== requestIdRef.current) return;
         const firstSeg = res.segments[0];
         const lastSeg = res.segments[res.segments.length - 1];
@@ -1084,6 +1091,10 @@ export function useMapNavigation({
         avoidStairs: nextAvoidStairs,
       });
       setSelectedBuilding(null);
+      setRouteResult(null);
+      setFromPlace(null);
+      setToPlace(null);
+      setActiveStepIndex(null);
       setIsRouteLoading(true);
       setArtifactError(null);
       openRouteArtifact({
@@ -1093,16 +1104,19 @@ export function useMapNavigation({
       });
 
       try {
-        const res = await calculateRoute({
-          from: { placeId: fromPlaceId },
-          to: { placeId: toPlaceId },
-          options: {
-            mode: 'FASTEST',
-            avoidRoad: false,
-            avoidStairs: nextAvoidStairs,
-            compare: true,
+        const res = await calculateRoute(
+          {
+            from: { placeId: fromPlaceId },
+            to: { placeId: toPlaceId },
+            options: {
+              mode: 'FASTEST',
+              avoidRoad: false,
+              avoidStairs: nextAvoidStairs,
+              compare: true,
+            },
           },
-        });
+          { forceLive: true }
+        );
         if (reqId !== requestIdRef.current) return;
         const firstSeg = res.segments[0];
         const lastSeg = res.segments[res.segments.length - 1];

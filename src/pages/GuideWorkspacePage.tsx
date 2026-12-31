@@ -159,23 +159,32 @@ export const GuideWorkspacePage: React.FC = () => {
   // 공유 링크(?sharedRoute=<token>)로 진입 시 비로그인 상태에서도 해당 경로를 지도에 연다
   const openSharedRouteRef = useRef(mapNav.handleOpenSharedRoute);
   const setMapArtifactErrorRef = useRef(mapNav.setArtifactError);
+  const hasMessagesRef = useRef(messages.length > 0);
   useEffect(() => {
     openSharedRouteRef.current = mapNav.handleOpenSharedRoute;
     setMapArtifactErrorRef.current = mapNav.setArtifactError;
   }, [mapNav.handleOpenSharedRoute, mapNav.setArtifactError]);
+  useEffect(() => {
+    hasMessagesRef.current = messages.length > 0;
+  }, [messages.length]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const token = readSharedRouteTokenFromSearch(window.location.search);
     if (!token) return;
     let cancelled = false;
+    const isStaleNavigation = () =>
+      cancelled ||
+      hasMessagesRef.current ||
+      useWorkspaceUiStore.getState().artifact !== null;
+
     void fetchSharedRoute(token)
       .then((shared) => {
-        if (cancelled) return;
+        if (isStaleNavigation()) return;
         openSharedRouteRef.current(shared);
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (isStaleNavigation()) return;
         const ui = useWorkspaceUiStore.getState();
         ui.setArtifactTitle('공유받은 경로');
         ui.setArtifactSubtitle('');

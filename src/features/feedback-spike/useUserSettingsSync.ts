@@ -35,6 +35,7 @@ export function createSettingsPatchScheduler({
   let pending: UpdateUserSettingsRequest = {};
   let timer: ReturnType<typeof setTimeout> | null = null;
   let patchSeq = 0;
+  let inFlight = false;
 
   const cancel = () => {
     if (timer !== null) {
@@ -50,6 +51,34 @@ export function createSettingsPatchScheduler({
     cancel();
   };
 
+  const flush = (ownerUserId: number) => {
+    if (inFlight || activeUserId !== ownerUserId) return;
+    const payload: UpdateUserSettingsRequest = { ...pending };
+    pending = {};
+    if (Object.keys(payload).length === 0) return;
+
+    const seq = ++patchSeq;
+    inFlight = true;
+    void patchSettings(payload)
+      .then((updated) => {
+        if (activeUserId !== ownerUserId || seq !== patchSeq) return;
+        onSuccess(ownerUserId, updated);
+      })
+      .catch(() => {
+        // 네트워크 일시 오류 시 화면 상태는 유지하고 다음 세션에서 서버 값과 재동기화
+      })
+      .finally(() => {
+        inFlight = false;
+        if (
+          activeUserId !== null &&
+          timer === null &&
+          Object.keys(pending).length > 0
+        ) {
+          flush(activeUserId);
+        }
+      });
+  };
+
   const enqueue = (
     ownerUserId: number,
     partial: UpdateUserSettingsRequest
@@ -61,20 +90,7 @@ export function createSettingsPatchScheduler({
     }
     timer = setTimeout(() => {
       timer = null;
-      if (activeUserId !== ownerUserId) return;
-      const payload: UpdateUserSettingsRequest = { ...pending };
-      pending = {};
-      if (Object.keys(payload).length === 0) return;
-
-      const seq = ++patchSeq;
-      void patchSettings(payload)
-        .then((updated) => {
-          if (activeUserId !== ownerUserId || seq !== patchSeq) return;
-          onSuccess(ownerUserId, updated);
-        })
-        .catch(() => {
-          // 네트워크 일시 오류 시 화면 상태는 유지하고 다음 세션에서 서버 값과 재동기화
-        });
+      flush(ownerUserId);
     }, debounceMs);
   };
 
