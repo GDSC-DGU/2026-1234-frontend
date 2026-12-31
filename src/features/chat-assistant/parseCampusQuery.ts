@@ -62,7 +62,7 @@ function cleanPlaceFragment(raw: string): string {
     result = result
       .replace(/[?.!~]+$/g, '')
       .replace(
-        /\s*(?:가는\s*길|가는\s*법|가려면|어떻게\s*가(?:요|나요|지)?|길\s*안내|길안내|길\s*찾기|길찾기|길\s*찾아(?:줘|주세요)?|안내(?:해\s*줘|해\s*주세요)?|알려(?:줘|주세요)?|보여(?:줘|주세요)?|찾아(?:줘|주세요)?|가고\s*싶어(?:요)?|싶어(?:요)?|경로|루트|좀|길)$/g,
+        /\s*(?:가는\s*길|가는\s*법|가려면|(?:어떻게|어케)\s*가(?:요|나요|나|냐|니|지|는지|는\s*거야|야\s*돼|야\s*해)?|길\s*안내|길안내|길\s*찾기|길찾기|길\s*찾아(?:줘|주세요)?|안내(?:해\s*줘|해\s*주세요)?|알려(?:줘|주세요)?|보여(?:줘|주세요)?|찾아(?:줘|주세요)?|가고\s*싶어(?:요)?|싶어(?:요)?|경로|루트|좀|길)$/g,
         ''
       )
       .replace(
@@ -110,7 +110,15 @@ export function parseCampusQuery(
     }
   }
 
-  // 3. "A에서 B(까지) ..." 형식
+  // 3. "여기서 B ..." / "A에서 B(까지) ..." 형식
+  const hereToMatch = text.match(/^여기서\s+(.+)$/);
+  if (hereToMatch) {
+    const toQuery = cleanPlaceFragment(hereToMatch[1]);
+    if (toQuery) {
+      return { kind: 'ROUTE', fromQuery: '여기', toQuery, ...options };
+    }
+  }
+
   const fromToMatch = text.match(/^(.+?)(?:에서|부터)\s+(.+)$/);
   if (fromToMatch) {
     const fromQuery = cleanPlaceFragment(fromToMatch[1]);
@@ -120,8 +128,8 @@ export function parseCampusQuery(
     }
   }
 
-  // 4. 도착지만 있는 경로 질의 ("중앙도서관 가는 길", "신공학관 3층까지 길 알려줘")
-  if (/(?:가는\s*길|가는\s*법|어떻게\s*가|길\s*안내|길안내|길\s*찾|길찾기|경로|루트|까지)/.test(text)) {
+  // 4. 도착지만 있는 경로 질의 ("중앙도서관 가는 길", "혜화관 어떻게 가", "신공학관 3층까지 길 알려줘")
+  if (/(?:가는\s*길|가는\s*법|(?:어떻게|어케)\s*가|가고\s*싶|길\s*안내|길안내|길\s*찾|길찾기|경로|루트|까지)/.test(text)) {
     const toQuery = cleanPlaceFragment(text);
     if (toQuery) {
       return { kind: 'ROUTE', fromQuery: null, toQuery, ...options };

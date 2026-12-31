@@ -14,7 +14,7 @@ import {
   useUpdateCourseMutation,
 } from '../../shared/api/useTimetableQueries';
 import { useRouteUiStore } from '../../shared/store/useRouteUiStore';
-import { BuildingSummary } from '../../shared/types/api';
+import { BuildingSummary, PlaceSummary } from '../../shared/types/api';
 import {
   Course,
   CourseInput,
@@ -45,6 +45,7 @@ interface TimetablePanelProps {
   isAuthenticated: boolean;
   authLoading: boolean;
   buildings: BuildingSummary[];
+  currentLocationPlace?: PlaceSummary | null;
   isChatCollapsed?: boolean;
   onToggleChatCollapsed?: () => void;
   onSignIn: () => void;
@@ -59,6 +60,7 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
   isAuthenticated,
   authLoading,
   buildings,
+  currentLocationPlace = null,
   isChatCollapsed = false,
   onToggleChatCollapsed,
   onSignIn,
@@ -490,6 +492,7 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
 
             <NextCourseBanner
               hasCourses={courses.length > 0}
+              currentLocationPlace={currentLocationPlace}
               onOpenRouteOnMap={onOpenRouteOnMap}
             />
 

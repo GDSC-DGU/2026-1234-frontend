@@ -25,7 +25,8 @@ export type IconName =
   | 'paste'
   | 'panelLeft'
   | 'sparkles'
-  | 'user';
+  | 'user'
+  | 'locate';
 
 interface IconProps {
   name: IconName;
@@ -157,6 +158,13 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
     <>
       <circle cx="12" cy="8" r="4" />
       <path d="M4 20a8 8 0 0 1 16 0" />
+    </>
+  ),
+  locate: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <circle cx="12" cy="12" r="7" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
     </>
   ),
 };

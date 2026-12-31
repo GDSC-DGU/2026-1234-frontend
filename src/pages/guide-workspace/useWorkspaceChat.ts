@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createId } from '../../features/chat-assistant/chatReplyFormatters';
 import { buildArtifactsFromCards } from '../../features/chat-assistant/navigationCards';
+import { shouldRequestLocationForChatQuery } from '../../features/geolocation/chatLocation';
 import {
   createConversation,
   fetchConversationDetail,
@@ -317,7 +318,13 @@ export function useWorkspaceChat({
       sendingSessionVerRef.current = sessionVer;
       setIsLoading(true);
       try {
-        const res = await fetchNextCourse({ mode, avoidStairs });
+        const currentLocOrigin = await mapNav.resolveCurrentLocationPlace();
+        if (sessionVer !== chatSessionVersionRef.current) return;
+        const res = await fetchNextCourse({
+          fromPlaceId: currentLocOrigin?.id,
+          mode,
+          avoidStairs,
+        });
         if (sessionVer !== chatSessionVersionRef.current) return;
         if (res.route) {
           const payload = mapNav.handleOpenNextCourseRoute(res, {
@@ -377,6 +384,11 @@ export function useWorkspaceChat({
       setIsLoading(true);
 
       try {
+        // 사용자 클릭/엔터 제스처 안에서 바로 위치 요청을 시작해 iOS Safari 등에서도 권한 팝업이 동작하도록 한다.
+        const locationPromise = mapNav.userLocation.getFreshChatLocation({
+          requestIfPrompt: shouldRequestLocationForChatQuery(text),
+        });
+
         let convId = activeConversationIdRef.current;
         if (convId === null) {
           const created = await createConversation();
@@ -390,7 +402,18 @@ export function useWorkspaceChat({
           prependConversationCache(created);
         }
 
-        const res = await sendConversationMessage(convId, { content: text });
+        const chatLocation = await locationPromise;
+        if (sessionVer !== chatSessionVersionRef.current) {
+          void invalidateConversationsCache();
+          return;
+        }
+
+        const res = await sendConversationMessage(
+          convId,
+          chatLocation
+            ? { content: text, location: chatLocation }
+            : { content: text }
+        );
         if (sessionVer !== chatSessionVersionRef.current) {
           void invalidateConversationsCache();
           return;
