@@ -16,6 +16,8 @@ export type PortalErrorCode =
   | 'CONVERSATION_NOT_FOUND'
   | 'DAILY_LIMIT_EXCEEDED'
   | 'AI_UNAVAILABLE'
+  | 'SOURCE_UNAVAILABLE'
+  | 'SOURCE_CHANGED'
   | 'INTERNAL_ERROR';
 
 export interface PortalErrorResponse {
@@ -32,6 +34,24 @@ export interface UserResponse {
   pictureUrl: string | null;
   isAdmin: boolean;
   createdAt: string;
+}
+
+export interface UserSettingsResponse {
+  character: string | null;
+  homeWidgets: string[] | null;
+}
+
+export interface UpdateUserSettingsRequest {
+  character?: string | null;
+  homeWidgets?: string[] | null;
+}
+
+export interface TodayCafeteriaResponse {
+  date: string;
+  cafeterias: CafeteriaEntry[];
+  stale: boolean;
+  note: string | null;
+  url: string;
 }
 
 export type ChatMessageRole = 'user' | 'assistant';

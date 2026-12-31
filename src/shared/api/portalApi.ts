@@ -6,9 +6,14 @@ import {
   PortalErrorCode,
   SendMessageRequest,
   SendMessageResponse,
+  TodayCafeteriaResponse,
+  UpdateUserSettingsRequest,
   UserResponse,
+  UserSettingsResponse,
 } from '../types/portal';
 import { createAuthorizedJsonClient } from './authFetch';
+
+const DEFAULT_API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
 export class PortalApiError extends Error {
   public readonly status: number;
@@ -39,6 +44,9 @@ export function getPortalErrorMessage(code: PortalErrorCode): string {
       return 'AI 응답 서버가 일시적으로 응답하지 않아요. 잠시 후 다시 시도해 주세요.';
     case 'VALIDATION_ERROR':
       return '메시지는 1자 이상 2,000자 이하로 입력해 주세요.';
+    case 'SOURCE_UNAVAILABLE':
+    case 'SOURCE_CHANGED':
+      return '학식 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
     case 'INTERNAL_ERROR':
     default:
       return '서버와 통신하는 중 문제가 발생했어요. 잠시 후 다시 시도해 주세요.';
@@ -65,6 +73,56 @@ export async function deleteMe(): Promise<void> {
   return requestAuthJson<void>('/users/me', {
     method: 'DELETE',
   });
+}
+
+// GET /users/me/settings (내 화면 설정: 캐릭터, 홈 위젯 구성)
+export async function fetchMySettings(): Promise<UserSettingsResponse> {
+  return requestAuthJson<UserSettingsResponse>('/users/me/settings');
+}
+
+// PATCH /users/me/settings (보낸 필드만 변경, null은 기본값 복원)
+export async function updateMySettings(
+  body: UpdateUserSettingsRequest
+): Promise<UserSettingsResponse> {
+  return requestAuthJson<UserSettingsResponse>('/users/me/settings', {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}
+
+// GET /cafeterias/today (로그인 불필요: 오늘의 상록원 학식 메뉴)
+export async function fetchTodayCafeteria(): Promise<TodayCafeteriaResponse> {
+  const url = `${DEFAULT_API_BASE}/cafeterias/today`;
+  let response: Response;
+  try {
+    response = await fetch(url);
+  } catch (err) {
+    throw new PortalApiError(
+      0,
+      'INTERNAL_ERROR',
+      err instanceof Error ? err.message : 'Network error'
+    );
+  }
+
+  let data: unknown = null;
+  try {
+    data = await response.json();
+  } catch {
+    // ignore non-json error body
+  }
+
+  if (!response.ok) {
+    const errPayload = data as {
+      error?: { code?: PortalErrorCode; message?: string };
+    } | null;
+    const code: PortalErrorCode =
+      errPayload?.error?.code ?? 'INTERNAL_ERROR';
+    const debugMessage =
+      errPayload?.error?.message ?? `HTTP ${response.status}`;
+    throw new PortalApiError(response.status, code, debugMessage);
+  }
+
+  return data as TodayCafeteriaResponse;
 }
 
 // GET /conversations
