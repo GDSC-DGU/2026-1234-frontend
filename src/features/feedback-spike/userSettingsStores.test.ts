@@ -74,4 +74,21 @@ describe('userSettingsStores server hydration & logout reset', () => {
       DEFAULT_ENABLED_WIDGETS
     );
   });
+
+  it('enterServerSession은 초기 GET 응답 전에도 isServerSynced를 true로 전환한다', () => {
+    useMascotStore.getState().enterServerSession();
+    useHomeWidgetsStore.getState().enterServerSession();
+    expect(useMascotStore.getState().isServerSynced).toBe(true);
+    expect(useHomeWidgetsStore.getState().isServerSynced).toBe(true);
+  });
+
+  it('비활성 위젯만 이동하면 visible 순서가 같으므로 userChangeSeq를 올리지 않는다', () => {
+    // search만 활성화, 나머지는 비활성화
+    useHomeWidgetsStore.getState().hydrateFromServer(['search']);
+    const prevSeq = useHomeWidgetsStore.getState().userChangeSeq;
+
+    // 비활성 위젯(freshman)을 위로 이동해도 visibleWidgets(['search'])는 동일
+    useHomeWidgetsStore.getState().moveWidget('freshman', 'up');
+    expect(useHomeWidgetsStore.getState().userChangeSeq).toBe(prevSeq);
+  });
 });

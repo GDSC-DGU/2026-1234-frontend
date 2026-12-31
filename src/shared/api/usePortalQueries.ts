@@ -76,18 +76,19 @@ export function useConversationsQuery(enabled: boolean) {
   });
 }
 
-export function useUserSettingsQuery(enabled: boolean) {
+export function useUserSettingsQuery(userId: number | null) {
   return useQuery({
-    queryKey: queryKeys.userSettings(),
+    queryKey: queryKeys.userSettings(userId),
     queryFn: fetchMySettings,
-    enabled,
+    enabled: userId !== null,
   });
 }
 
-export function useTodayCafeteriaQuery() {
+export function useTodayCafeteriaQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.todayCafeteria(),
     queryFn: fetchTodayCafeteria,
+    enabled,
     staleTime: 5 * 60_000,
   });
 }

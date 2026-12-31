@@ -1,20 +1,92 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { updateMySettings } from '../../shared/api/portalApi';
 import { queryClient, queryKeys } from '../../shared/api/queryClient';
 import { useUserSettingsQuery } from '../../shared/api/usePortalQueries';
+import type {
+  UpdateUserSettingsRequest,
+  UserSettingsResponse,
+} from '../../shared/types/portal';
 import { useHomeWidgetsStore } from './useHomeWidgetsStore';
 import { useMascotStore } from './useMascotStore';
 
-const WIDGETS_PATCH_DEBOUNCE_MS = 200;
+export const SETTINGS_PATCH_DEBOUNCE_MS = 200;
+
+export interface SettingsPatchSchedulerDeps {
+  patchSettings: (
+    body: UpdateUserSettingsRequest
+  ) => Promise<UserSettingsResponse>;
+  onSuccess: (userId: number, updated: UserSettingsResponse) => void;
+  debounceMs?: number;
+}
+
+/**
+ * character / homeWidgets 변경 PATCH를 단일 디바운스·시퀀스 가드로 묶어
+ * 역전 응답 및 계정 전환·로그아웃 이후 캐시 덮어쓰기를 차단한다.
+ */
+export function createSettingsPatchScheduler({
+  patchSettings,
+  onSuccess,
+  debounceMs = SETTINGS_PATCH_DEBOUNCE_MS,
+}: SettingsPatchSchedulerDeps) {
+  let activeUserId: number | null = null;
+  let pending: UpdateUserSettingsRequest = {};
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let patchSeq = 0;
+
+  const cancel = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    pending = {};
+    patchSeq += 1;
+  };
+
+  const setActiveUser = (userId: number | null) => {
+    activeUserId = userId;
+    cancel();
+  };
+
+  const enqueue = (
+    ownerUserId: number,
+    partial: UpdateUserSettingsRequest
+  ) => {
+    if (activeUserId !== ownerUserId) return;
+    pending = { ...pending, ...partial };
+    if (timer !== null) {
+      clearTimeout(timer);
+    }
+    timer = setTimeout(() => {
+      timer = null;
+      if (activeUserId !== ownerUserId) return;
+      const payload: UpdateUserSettingsRequest = { ...pending };
+      pending = {};
+      if (Object.keys(payload).length === 0) return;
+
+      const seq = ++patchSeq;
+      void patchSettings(payload)
+        .then((updated) => {
+          if (activeUserId !== ownerUserId || seq !== patchSeq) return;
+          onSuccess(ownerUserId, updated);
+        })
+        .catch(() => {
+          // 네트워크 일시 오류 시 화면 상태는 유지하고 다음 세션에서 서버 값과 재동기화
+        });
+    }, debounceMs);
+  };
+
+  return { setActiveUser, enqueue, cancel };
+}
 
 /**
  * 로그인 사용자의 캐릭터(`character`) 및 홈 위젯 구성(`homeWidgets`)을
  * 백엔드 `/api/v1/users/me/settings`와 양방향 동기화한다.
- * - `layoutMode`(`classic`/`widgets`)는 로컬 유지
- * - 로그아웃·계정 전환 시 로컬 설정으로 복원하고 진행 중인 PATCH 응답을 무시
+ * - 로그인 진입 즉시 `isServerSynced: true` 전환해 초기 GET 응답 전/실패 시에도 로컬 스토리지 오염 방지
+ * - `character`·`homeWidgets` 변경을 단일 디바운스·시퀀스 가드로 묶어 역전 응답·캐시 덮어쓰기 방지
+ * - `layoutMode`(`classic`/`widgets`)는 로컬 유지, 로그아웃 시 조건 없이 로컬 복원
  */
 export function useUserSettingsSync(currentUserId: number | null): void {
-  const settingsQuery = useUserSettingsQuery(currentUserId !== null);
+  const settingsQuery = useUserSettingsQuery(currentUserId);
 
   const mascotId = useMascotStore((s) => s.mascotId);
   const mascotChangeSeq = useMascotStore((s) => s.userChangeSeq);
@@ -24,33 +96,43 @@ export function useUserSettingsSync(currentUserId: number | null): void {
   const widgetChangeSeq = useHomeWidgetsStore((s) => s.userChangeSeq);
   const lastActionWasReset = useHomeWidgetsStore((s) => s.lastActionWasReset);
 
-  const activeUserIdRef = useRef<number | null>(currentUserId);
   const hydratedUserIdRef = useRef<number | null>(null);
   const lastMascotSeqRef = useRef<number>(mascotChangeSeq);
   const lastWidgetSeqRef = useRef<number>(widgetChangeSeq);
-  const widgetTimerRef = useRef<number | null>(null);
+  const dirtyFieldsRef = useRef<Set<'character' | 'homeWidgets'>>(new Set());
+
+  const handlePatchSuccess = useCallback(
+    (userId: number, updated: UserSettingsResponse) => {
+      queryClient.setQueryData(queryKeys.userSettings(userId), updated);
+    },
+    []
+  );
+
+  const schedulerRef = useRef<ReturnType<
+    typeof createSettingsPatchScheduler
+  > | null>(null);
+  if (!schedulerRef.current) {
+    schedulerRef.current = createSettingsPatchScheduler({
+      patchSettings: updateMySettings,
+      onSuccess: handlePatchSuccess,
+    });
+  }
 
   useEffect(() => {
-    activeUserIdRef.current = currentUserId;
+    schedulerRef.current?.setActiveUser(currentUserId);
+    dirtyFieldsRef.current.clear();
+    hydratedUserIdRef.current = null;
 
     if (currentUserId === null) {
-      if (widgetTimerRef.current !== null) {
-        window.clearTimeout(widgetTimerRef.current);
-        widgetTimerRef.current = null;
-      }
-      if (hydratedUserIdRef.current !== null) {
-        hydratedUserIdRef.current = null;
-        useMascotStore.getState().reloadLocal();
-        useHomeWidgetsStore.getState().reloadLocal();
-      }
-      lastMascotSeqRef.current = useMascotStore.getState().userChangeSeq;
-      lastWidgetSeqRef.current = useHomeWidgetsStore.getState().userChangeSeq;
-    } else if (
-      hydratedUserIdRef.current !== null &&
-      hydratedUserIdRef.current !== currentUserId
-    ) {
-      hydratedUserIdRef.current = null;
+      useMascotStore.getState().reloadLocal();
+      useHomeWidgetsStore.getState().reloadLocal();
+    } else {
+      useMascotStore.getState().enterServerSession();
+      useHomeWidgetsStore.getState().enterServerSession();
     }
+
+    lastMascotSeqRef.current = useMascotStore.getState().userChangeSeq;
+    lastWidgetSeqRef.current = useHomeWidgetsStore.getState().userChangeSeq;
   }, [currentUserId]);
 
   useEffect(() => {
@@ -58,10 +140,14 @@ export function useUserSettingsSync(currentUserId: number | null): void {
     if (hydratedUserIdRef.current === currentUserId) return;
 
     hydratedUserIdRef.current = currentUserId;
-    useMascotStore.getState().hydrateFromServer(settingsQuery.data.character);
-    useHomeWidgetsStore
-      .getState()
-      .hydrateFromServer(settingsQuery.data.homeWidgets);
+    if (!dirtyFieldsRef.current.has('character')) {
+      useMascotStore.getState().hydrateFromServer(settingsQuery.data.character);
+    }
+    if (!dirtyFieldsRef.current.has('homeWidgets')) {
+      useHomeWidgetsStore
+        .getState()
+        .hydrateFromServer(settingsQuery.data.homeWidgets);
+    }
     lastMascotSeqRef.current = useMascotStore.getState().userChangeSeq;
     lastWidgetSeqRef.current = useHomeWidgetsStore.getState().userChangeSeq;
   }, [currentUserId, settingsQuery.data]);
@@ -71,15 +157,8 @@ export function useUserSettingsSync(currentUserId: number | null): void {
     lastMascotSeqRef.current = mascotChangeSeq;
     if (currentUserId === null) return;
 
-    const ownerUserId = currentUserId;
-    void updateMySettings({ character: mascotId })
-      .then((updated) => {
-        if (activeUserIdRef.current !== ownerUserId) return;
-        queryClient.setQueryData(queryKeys.userSettings(), updated);
-      })
-      .catch(() => {
-        // 네트워크 일시 오류 시 화면 상태는 유지하고 다음 세션에서 서버 값과 재동기화
-      });
+    dirtyFieldsRef.current.add('character');
+    schedulerRef.current?.enqueue(currentUserId, { character: mascotId });
   }, [currentUserId, mascotChangeSeq, mascotId]);
 
   useEffect(() => {
@@ -87,29 +166,12 @@ export function useUserSettingsSync(currentUserId: number | null): void {
     lastWidgetSeqRef.current = widgetChangeSeq;
     if (currentUserId === null) return;
 
-    if (widgetTimerRef.current !== null) {
-      window.clearTimeout(widgetTimerRef.current);
-    }
-
-    const ownerUserId = currentUserId;
-    const payload = lastActionWasReset
-      ? { homeWidgets: null }
-      : {
-          homeWidgets: widgetOrder.filter((id) => widgetEnabled.includes(id)),
-        };
-
-    widgetTimerRef.current = window.setTimeout(() => {
-      widgetTimerRef.current = null;
-      if (activeUserIdRef.current !== ownerUserId) return;
-      void updateMySettings(payload)
-        .then((updated) => {
-          if (activeUserIdRef.current !== ownerUserId) return;
-          queryClient.setQueryData(queryKeys.userSettings(), updated);
-        })
-        .catch(() => {
-          // 네트워크 일시 오류 시 화면 상태는 유지하고 다음 세션에서 서버 값과 재동기화
-        });
-    }, WIDGETS_PATCH_DEBOUNCE_MS);
+    dirtyFieldsRef.current.add('homeWidgets');
+    schedulerRef.current?.enqueue(currentUserId, {
+      homeWidgets: lastActionWasReset
+        ? null
+        : widgetOrder.filter((id) => widgetEnabled.includes(id)),
+    });
   }, [
     currentUserId,
     widgetChangeSeq,
@@ -119,10 +181,9 @@ export function useUserSettingsSync(currentUserId: number | null): void {
   ]);
 
   useEffect(() => {
+    const scheduler = schedulerRef.current;
     return () => {
-      if (widgetTimerRef.current !== null) {
-        window.clearTimeout(widgetTimerRef.current);
-      }
+      scheduler?.cancel();
     };
   }, []);
 }

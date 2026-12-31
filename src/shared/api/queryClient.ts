@@ -28,7 +28,7 @@ export const queryKeys = {
   mapInfo: (useMock: boolean) => ['mapInfo', { useMock }] as const,
   buildings: (useMock: boolean) => ['buildings', { useMock }] as const,
   conversations: () => ['conversations'] as const,
-  userSettings: () => ['userSettings'] as const,
+  userSettings: (userId: number | null) => ['userSettings', userId] as const,
   todayCafeteria: () => ['todayCafeteria'] as const,
   timetable: () => ['timetable'] as const,
   nextCourse: (params: {

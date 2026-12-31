@@ -138,6 +138,7 @@ interface MascotState {
   userChangeSeq: number;
   setMascotId: (id: MascotId) => void;
   cycleMascot: () => void;
+  enterServerSession: () => void;
   hydrateFromServer: (character: string | null) => void;
   reloadLocal: () => void;
 }
@@ -164,6 +165,8 @@ export const useMascotStore = create<MascotState>((set) => ({
       }
       return { mascotId: next, userChangeSeq: state.userChangeSeq + 1 };
     }),
+
+  enterServerSession: () => set({ isServerSynced: true }),
 
   hydrateFromServer: (character) =>
     set({

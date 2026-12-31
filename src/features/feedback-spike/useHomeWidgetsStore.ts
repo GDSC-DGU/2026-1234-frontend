@@ -69,6 +69,21 @@ interface PersistedState {
   enabled: HomeWidgetId[];
 }
 
+function dedupeValidWidgetIds(raw: unknown): HomeWidgetId[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<HomeWidgetId>();
+  const valid: HomeWidgetId[] = [];
+  for (const item of raw) {
+    const str = String(item);
+    if (VALID_WIDGET_IDS.has(str) && !seen.has(str as HomeWidgetId)) {
+      const id = str as HomeWidgetId;
+      seen.add(id);
+      valid.push(id);
+    }
+  }
+  return valid;
+}
+
 function loadInitial(): PersistedState {
   if (typeof window === 'undefined') {
     return {
@@ -89,19 +104,11 @@ function loadInitial(): PersistedState {
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     const layoutMode: HomeLayoutMode =
       parsed.layoutMode === 'widgets' ? 'widgets' : 'classic';
-    const orderRaw = Array.isArray(parsed.order)
-      ? parsed.order.filter((id): id is HomeWidgetId =>
-          VALID_WIDGET_IDS.has(String(id))
-        )
-      : [];
+    const orderRaw = dedupeValidWidgetIds(parsed.order);
     const missing = DEFAULT_WIDGET_ORDER.filter((id) => !orderRaw.includes(id));
     const order = [...orderRaw, ...missing];
 
-    const enabledRaw = Array.isArray(parsed.enabled)
-      ? parsed.enabled.filter((id): id is HomeWidgetId =>
-          VALID_WIDGET_IDS.has(String(id))
-        )
-      : DEFAULT_ENABLED_WIDGETS;
+    const enabledRaw = dedupeValidWidgetIds(parsed.enabled);
     const enabled =
       enabledRaw.length > 0 ? enabledRaw : DEFAULT_ENABLED_WIDGETS;
 
@@ -164,6 +171,7 @@ interface HomeWidgetsState extends PersistedState {
   toggleWidget: (id: HomeWidgetId) => void;
   moveWidget: (id: HomeWidgetId, direction: 'up' | 'down') => void;
   resetWidgets: () => void;
+  enterServerSession: () => void;
   hydrateFromServer: (homeWidgets: string[] | null) => void;
   reloadLocal: () => void;
 }
@@ -224,10 +232,21 @@ export const useHomeWidgetsStore = create<HomeWidgetsState>((set) => ({
           enabled: state.enabled,
         });
       }
+      const prevVisible = state.order.filter((item) =>
+        state.enabled.includes(item)
+      );
+      const nextVisible = order.filter((item) => state.enabled.includes(item));
+      const visibleOrderChanged =
+        prevVisible.length !== nextVisible.length ||
+        prevVisible.some((item, i) => item !== nextVisible[i]);
       return {
         order,
-        userChangeSeq: state.userChangeSeq + 1,
-        lastActionWasReset: false,
+        userChangeSeq: visibleOrderChanged
+          ? state.userChangeSeq + 1
+          : state.userChangeSeq,
+        lastActionWasReset: visibleOrderChanged
+          ? false
+          : state.lastActionWasReset,
       };
     }),
 
@@ -247,6 +266,8 @@ export const useHomeWidgetsStore = create<HomeWidgetsState>((set) => ({
         lastActionWasReset: true,
       };
     }),
+
+  enterServerSession: () => set({ isServerSynced: true }),
 
   hydrateFromServer: (homeWidgets) =>
     set(() => {
