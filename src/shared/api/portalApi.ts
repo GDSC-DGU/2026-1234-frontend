@@ -43,7 +43,7 @@ export function getPortalErrorMessage(code: PortalErrorCode): string {
     case 'AI_UNAVAILABLE':
       return 'AI 응답 서버가 일시적으로 응답하지 않아요. 잠시 후 다시 시도해 주세요.';
     case 'VALIDATION_ERROR':
-      return '메시지는 1자 이상 2,000자 이하로 입력해 주세요.';
+      return '입력값이 올바르지 않아요. 내용을 확인해 주세요.';
     case 'SOURCE_UNAVAILABLE':
     case 'SOURCE_CHANGED':
       return '학식 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
@@ -120,6 +120,19 @@ export async function fetchTodayCafeteria(): Promise<TodayCafeteriaResponse> {
     const debugMessage =
       errPayload?.error?.message ?? `HTTP ${response.status}`;
     throw new PortalApiError(response.status, code, debugMessage);
+  }
+
+  if (
+    typeof data !== 'object' ||
+    data === null ||
+    typeof (data as { date?: unknown }).date !== 'string' ||
+    !Array.isArray((data as { cafeterias?: unknown }).cafeterias)
+  ) {
+    throw new PortalApiError(
+      500,
+      'INTERNAL_ERROR',
+      'Invalid cafeteria response payload'
+    );
   }
 
   return data as TodayCafeteriaResponse;

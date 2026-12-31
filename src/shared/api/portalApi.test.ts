@@ -227,4 +227,26 @@ describe('portalApi user settings & cafeteria', () => {
       code: 'SOURCE_UNAVAILABLE',
     });
   });
+
+  it('학식 조회가 200 OK 비-JSON 응답이면 500 INTERNAL_ERROR를 던진다', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response('<html>not json</html>', { status: 200 })
+    );
+
+    await expect(fetchTodayCafeteria()).rejects.toMatchObject({
+      status: 500,
+      code: 'INTERNAL_ERROR',
+    });
+  });
+
+  it('학식 조회가 200 OK이지만 cafeterias 배열이 없으면 500 INTERNAL_ERROR를 던진다', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ date: '2026-12-31' }), { status: 200 })
+    );
+
+    await expect(fetchTodayCafeteria()).rejects.toMatchObject({
+      status: 500,
+      code: 'INTERNAL_ERROR',
+    });
+  });
 });
