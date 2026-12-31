@@ -394,9 +394,6 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
       <div className="flex w-full items-center justify-between gap-2 pb-2">
         <div className="flex items-center gap-2">
           <span className="text-xs font-bold text-ink">내 캠퍼스 홈 위젯</span>
-          <span className="rounded-full bg-orange-soft px-2 py-0.5 text-[10px] font-semibold text-orange">
-            커스텀 시안
-          </span>
         </div>
         <button
           type="button"

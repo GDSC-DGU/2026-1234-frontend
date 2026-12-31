@@ -165,9 +165,6 @@ export const FreshmanGuidePanel: React.FC<FreshmanGuidePanelProps> = ({
             <h2 className="m-0 text-base font-bold tracking-[-0.4px] text-ink">
               신입생 가이드
             </h2>
-            <span className="rounded-full bg-orange-soft px-2 py-0.5 text-[10px] font-semibold text-orange">
-              시안 · 샘플
-            </span>
           </div>
         </div>
 

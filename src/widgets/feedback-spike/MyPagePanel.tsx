@@ -174,9 +174,6 @@ export const MyPagePanel: React.FC<MyPagePanelProps> = ({
             <h2 className="m-0 text-base font-bold tracking-[-0.4px] text-ink">
               마이페이지
             </h2>
-            <span className="rounded-full bg-sidebar px-2 py-0.5 text-[10px] font-semibold text-muted">
-              시안 · 로컬 저장
-            </span>
           </div>
         </div>
 
