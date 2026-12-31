@@ -20,6 +20,7 @@ import {
   CourseInput,
   Day,
   NextCourseResponse,
+  TimetableTransfer,
 } from '../../shared/types/timetable';
 import { Icon } from '../../shared/ui/Icon';
 import { CourseForm } from './CourseForm';
@@ -30,6 +31,7 @@ import {
 import { TimetableDayList } from './TimetableDayList';
 import { TimetablePasteSection } from './TimetablePasteSection';
 import { TimetableWeekGrid } from './TimetableWeekGrid';
+import { TransfersCheckSection } from './TransfersCheckSection';
 import {
   buildSiblingUpdatePayload,
   CourseFormState,
@@ -54,6 +56,10 @@ interface TimetablePanelProps {
     info: NextCourseResponse,
     options: NextCourseRouteOptions
   ) => void;
+  onOpenTransferRoute?: (
+    transfer: TimetableTransfer,
+    avoidStairs: boolean
+  ) => void;
 }
 
 export const TimetablePanel: React.FC<TimetablePanelProps> = ({
@@ -66,6 +72,7 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
   onSignIn,
   onClose,
   onOpenRouteOnMap,
+  onOpenTransferRoute,
 }) => {
   const useMock = useRouteUiStore((s) => s.useMock);
   const timetableQuery = useTimetableQuery(isAuthenticated);
@@ -494,6 +501,11 @@ export const TimetablePanel: React.FC<TimetablePanelProps> = ({
               hasCourses={courses.length > 0}
               currentLocationPlace={currentLocationPlace}
               onOpenRouteOnMap={onOpenRouteOnMap}
+            />
+
+            <TransfersCheckSection
+              hasCourses={courses.length > 0}
+              onOpenTransferRoute={onOpenTransferRoute}
             />
 
             {isPasteOpen && (

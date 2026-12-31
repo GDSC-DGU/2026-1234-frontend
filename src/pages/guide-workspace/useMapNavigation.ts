@@ -39,7 +39,10 @@ import type {
   SavedRouteResponse,
   SharedRouteResponse,
 } from '../../shared/types/api';
-import type { NextCourseResponse } from '../../shared/types/timetable';
+import type {
+  NextCourseResponse,
+  TimetableTransfer,
+} from '../../shared/types/timetable';
 import type { ChatArtifactPayload } from '../../shared/types/ui';
 import type { ChatMessage } from '../../widgets/chat-panel/ChatPanel';
 import { MOCK_SUGGESTIONS } from './constants';
@@ -1066,6 +1069,93 @@ export function useMapNavigation({
     ]
   );
 
+  const handleOpenTransferRoute = useCallback(
+    async (transfer: TimetableTransfer, nextAvoidStairs: boolean) => {
+      const fromPlaceId = transfer.fromCourse.location?.placeId;
+      const toPlaceId = transfer.toCourse.location?.placeId;
+      if (!fromPlaceId || !toPlaceId) return;
+
+      const reqId = ++requestIdRef.current;
+      isLiveRouteOriginRef.current = false;
+      lastTrackedPosRef.current = null;
+      setRouteOptions({
+        mode: 'FASTEST',
+        avoidRoad: false,
+        avoidStairs: nextAvoidStairs,
+      });
+      setSelectedBuilding(null);
+      setIsRouteLoading(true);
+      setArtifactError(null);
+      openRouteArtifact({
+        artifactId: createId('artifact'),
+        title: `${transfer.fromCourse.name} → ${transfer.toCourse.name}`,
+        subtitle: `연강 이동 · 쉬는 시간 ${transfer.breakMinutes}분`,
+      });
+
+      try {
+        const res = await calculateRoute({
+          from: { placeId: fromPlaceId },
+          to: { placeId: toPlaceId },
+          options: {
+            mode: 'FASTEST',
+            avoidRoad: false,
+            avoidStairs: nextAvoidStairs,
+            compare: true,
+          },
+        });
+        if (reqId !== requestIdRef.current) return;
+        const firstSeg = res.segments[0];
+        const lastSeg = res.segments[res.segments.length - 1];
+        const firstPt = firstSeg?.points[0];
+        const lastPt = lastSeg?.points[lastSeg.points.length - 1];
+        setFromPlace({
+          id: res.summary.from.id,
+          name: res.summary.from.name,
+          category: 'BUILDING',
+          buildingId: firstSeg?.buildingId ?? null,
+          buildingName: transfer.fromCourse.location?.buildingName ?? null,
+          floor: firstSeg?.floor ?? 0,
+          position: firstPt
+            ? { x: firstPt.x, y: firstPt.y }
+            : mapInfo.defaultCenter,
+        });
+        setToPlace({
+          id: res.summary.to.id,
+          name: res.summary.to.name,
+          category: 'BUILDING',
+          buildingId: lastSeg?.buildingId ?? null,
+          buildingName: transfer.toCourse.location?.buildingName ?? null,
+          floor: lastSeg?.floor ?? 0,
+          position: lastPt
+            ? { x: lastPt.x, y: lastPt.y }
+            : mapInfo.defaultCenter,
+        });
+        setRouteResult(res);
+        setActiveStepIndex(0);
+      } catch (err) {
+        if (reqId !== requestIdRef.current) return;
+        setArtifactError(
+          err instanceof ApiClientError
+            ? err.message
+            : '연강 이동 경로를 불러오지 못했어요.'
+        );
+      } finally {
+        if (reqId === requestIdRef.current) {
+          setIsRouteLoading(false);
+        }
+      }
+    },
+    [
+      mapInfo.defaultCenter,
+      openRouteArtifact,
+      setActiveStepIndex,
+      setArtifactError,
+      setFromPlace,
+      setRouteOptions,
+      setToPlace,
+    ]
+  );
+
   return {
     mapInfo,
     buildings,
@@ -1098,6 +1188,7 @@ export function useMapNavigation({
     handleOpenNextCourseRoute,
     handleOpenSavedRoute,
     handleOpenSharedRoute,
+    handleOpenTransferRoute,
     handleFallbackToMock,
     handleRetryLiveServer,
   };
