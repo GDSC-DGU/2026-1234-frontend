@@ -157,4 +157,51 @@ describe('createSettingsPatchScheduler', () => {
 
     expect(onSuccess).not.toHaveBeenCalled();
   });
+
+  it('이전 계정의 느린 PATCH가 진행 중일 때 타 계정으로 전환해도 새 계정 PATCH가 대기하지 않는다', async () => {
+    let resolveUser1!: (val: UserSettingsResponse) => void;
+    const patchSettings = vi
+      .fn<
+        (body: UpdateUserSettingsRequest) => Promise<UserSettingsResponse>
+      >()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveUser1 = resolve;
+          })
+      )
+      .mockResolvedValueOnce({ character: 'gamduck', homeWidgets: null });
+    const onSuccess = vi.fn();
+
+    const scheduler = createSettingsPatchScheduler({
+      patchSettings,
+      onSuccess,
+      debounceMs: 100,
+    });
+
+    scheduler.setActiveUser(1);
+    scheduler.enqueue(1, { character: 'akobot' });
+    vi.advanceTimersByTime(100);
+    expect(patchSettings).toHaveBeenCalledTimes(1);
+
+    // 계정 1 요청 미완료 상태에서 계정 2로 전환 후 변경
+    scheduler.setActiveUser(2);
+    scheduler.enqueue(2, { character: 'gamduck' });
+    vi.advanceTimersByTime(100);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(patchSettings).toHaveBeenCalledTimes(2);
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+    expect(onSuccess).toHaveBeenCalledWith(2, {
+      character: 'gamduck',
+      homeWidgets: null,
+    });
+
+    // 뒤늦게 도착한 계정 1 응답은 무시된다
+    resolveUser1({ character: 'akobot', homeWidgets: null });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
 });

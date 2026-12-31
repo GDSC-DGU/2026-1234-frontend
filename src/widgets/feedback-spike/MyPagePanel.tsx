@@ -102,10 +102,16 @@ export const MyPagePanel: React.FC<MyPagePanelProps> = ({
     HOME_THEMES.find((t) => t.key === profile.theme) ?? HOME_THEMES[0];
 
   const serverRoutes = isAuthenticated ? (savedRoutesQuery.data ?? []) : [];
+  const isServerRoutesLoading =
+    isAuthenticated && savedRoutesQuery.isLoading && !savedRoutesQuery.data;
+  const isServerRoutesError =
+    isAuthenticated && savedRoutesQuery.isError && !savedRoutesQuery.data;
   const shortcutItems = savedItems.filter((it) => it.category === 'shortcut');
-  const savedRouteCount = isAuthenticated
-    ? serverRoutes.length
-    : shortcutItems.length;
+  const savedRouteCountLabel = isServerRoutesLoading
+    ? '...'
+    : isServerRoutesError
+      ? '오류'
+      : `${isAuthenticated ? serverRoutes.length : shortcutItems.length}개`;
   const otherSavedItems = savedItems.filter((it) => it.category !== 'shortcut');
 
   const handleSaveStatus = (e: React.FormEvent) => {
@@ -276,7 +282,7 @@ export const MyPagePanel: React.FC<MyPagePanelProps> = ({
                 저장한 경로
               </span>
               <strong className="mt-0.5 font-display text-sm font-bold text-orange">
-                {savedRouteCount}개
+                {savedRouteCountLabel}
               </strong>
             </button>
             <button
@@ -309,10 +315,24 @@ export const MyPagePanel: React.FC<MyPagePanelProps> = ({
             </button>
           </div>
           {isAuthenticated ? (
-            savedRoutesQuery.isLoading && !savedRoutesQuery.data ? (
+            isServerRoutesLoading ? (
               <p className="m-0 rounded-xl bg-sidebar px-3.5 py-3 text-xs text-muted">
                 저장한 경로를 불러오는 중...
               </p>
+            ) : isServerRoutesError ? (
+              <div className="rounded-xl bg-sidebar px-3.5 py-3 text-left">
+                <p className="m-0 text-xs text-[#c2410c]">
+                  저장한 경로를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.
+                </p>
+                <button
+                  type="button"
+                  disabled={savedRoutesQuery.isFetching}
+                  onClick={() => void savedRoutesQuery.refetch()}
+                  className="mt-2 inline-flex items-center gap-1 rounded-lg border-0 bg-paper px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-orange-soft hover:text-orange disabled:opacity-50"
+                >
+                  {savedRoutesQuery.isFetching ? '불러오는 중...' : '다시 시도'}
+                </button>
+              </div>
             ) : serverRoutes.length === 0 ? (
               <p className="m-0 rounded-xl bg-sidebar px-3.5 py-3 text-xs text-muted">
                 지도에서 경로를 띄운 뒤 &ldquo;경로 저장&rdquo;을 누르면 이곳에

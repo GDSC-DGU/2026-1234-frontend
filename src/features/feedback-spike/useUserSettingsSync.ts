@@ -35,7 +35,7 @@ export function createSettingsPatchScheduler({
   let pending: UpdateUserSettingsRequest = {};
   let timer: ReturnType<typeof setTimeout> | null = null;
   let patchSeq = 0;
-  let inFlight = false;
+  let inFlightSeq: number | null = null;
 
   const cancel = () => {
     if (timer !== null) {
@@ -44,6 +44,7 @@ export function createSettingsPatchScheduler({
     }
     pending = {};
     patchSeq += 1;
+    inFlightSeq = null;
   };
 
   const setActiveUser = (userId: number | null) => {
@@ -52,13 +53,13 @@ export function createSettingsPatchScheduler({
   };
 
   const flush = (ownerUserId: number) => {
-    if (inFlight || activeUserId !== ownerUserId) return;
+    if (inFlightSeq !== null || activeUserId !== ownerUserId) return;
     const payload: UpdateUserSettingsRequest = { ...pending };
     pending = {};
     if (Object.keys(payload).length === 0) return;
 
     const seq = ++patchSeq;
-    inFlight = true;
+    inFlightSeq = seq;
     void patchSettings(payload)
       .then((updated) => {
         if (activeUserId !== ownerUserId || seq !== patchSeq) return;
@@ -68,13 +69,14 @@ export function createSettingsPatchScheduler({
         // 네트워크 일시 오류 시 화면 상태는 유지하고 다음 세션에서 서버 값과 재동기화
       })
       .finally(() => {
-        inFlight = false;
+        if (inFlightSeq !== seq) return;
+        inFlightSeq = null;
         if (
-          activeUserId !== null &&
+          activeUserId === ownerUserId &&
           timer === null &&
           Object.keys(pending).length > 0
         ) {
-          flush(activeUserId);
+          flush(ownerUserId);
         }
       });
   };
