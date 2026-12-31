@@ -36,6 +36,8 @@ import type {
   Point,
   RouteMode,
   RouteResponse,
+  SavedRouteResponse,
+  SharedRouteResponse,
 } from '../../shared/types/api';
 import type { NextCourseResponse } from '../../shared/types/timetable';
 import type { ChatArtifactPayload } from '../../shared/types/ui';
@@ -920,6 +922,150 @@ export function useMapNavigation({
     userLocation.pixelPosition,
   ]);
 
+  const handleOpenSavedRoute = useCallback(
+    async (saved: SavedRouteResponse) => {
+      const reqId = ++requestIdRef.current;
+      isLiveRouteOriginRef.current = false;
+      lastTrackedPosRef.current = null;
+      setRouteOptions({
+        mode: saved.options.mode,
+        avoidRoad: saved.options.avoidRoad,
+        avoidStairs: saved.options.avoidStairs,
+      });
+      setSelectedBuilding(null);
+      setIsRouteLoading(true);
+      setArtifactError(null);
+      openRouteArtifact({
+        artifactId: createId('artifact'),
+        title: saved.title,
+        subtitle: '저장한 경로',
+      });
+
+      try {
+        const res = await calculateRoute({
+          from: { placeId: saved.from.id },
+          to: { placeId: saved.to.id },
+          options: {
+            mode: saved.options.mode,
+            avoidRoad: saved.options.avoidRoad,
+            avoidStairs: saved.options.avoidStairs,
+            compare: true,
+          },
+        });
+        if (reqId !== requestIdRef.current) return;
+        const firstSeg = res.segments[0];
+        const lastSeg = res.segments[res.segments.length - 1];
+        const firstPt = firstSeg?.points[0];
+        const lastPt = lastSeg?.points[lastSeg.points.length - 1];
+        setFromPlace({
+          id: res.summary.from.id,
+          name: res.summary.from.name,
+          category: 'BUILDING',
+          buildingId: firstSeg?.buildingId ?? null,
+          buildingName: null,
+          floor: firstSeg?.floor ?? 0,
+          position: firstPt
+            ? { x: firstPt.x, y: firstPt.y }
+            : mapInfo.defaultCenter,
+        });
+        setToPlace({
+          id: res.summary.to.id,
+          name: res.summary.to.name,
+          category: 'BUILDING',
+          buildingId: lastSeg?.buildingId ?? null,
+          buildingName: null,
+          floor: lastSeg?.floor ?? 0,
+          position: lastPt
+            ? { x: lastPt.x, y: lastPt.y }
+            : mapInfo.defaultCenter,
+        });
+        setRouteResult(res);
+        setActiveStepIndex(0);
+      } catch (err) {
+        if (reqId !== requestIdRef.current) return;
+        setArtifactError(
+          err instanceof ApiClientError
+            ? err.message
+            : '저장한 경로를 불러오지 못했어요.'
+        );
+      } finally {
+        if (reqId === requestIdRef.current) {
+          setIsRouteLoading(false);
+        }
+      }
+    },
+    [
+      mapInfo.defaultCenter,
+      openRouteArtifact,
+      setActiveStepIndex,
+      setArtifactError,
+      setFromPlace,
+      setRouteOptions,
+      setToPlace,
+    ]
+  );
+
+  const handleOpenSharedRoute = useCallback(
+    (shared: SharedRouteResponse) => {
+      requestIdRef.current += 1;
+      isLiveRouteOriginRef.current = false;
+      lastTrackedPosRef.current = null;
+      setIsRouteLoading(false);
+      setArtifactError(null);
+      setSelectedBuilding(null);
+      setRouteOptions({
+        mode: shared.options.mode,
+        avoidRoad: shared.options.avoidRoad,
+        avoidStairs: shared.options.avoidStairs,
+      });
+
+      const { summary, segments } = shared.route;
+      const firstSeg = segments[0];
+      const lastSeg = segments[segments.length - 1];
+      const firstPt = firstSeg?.points[0];
+      const lastPt = lastSeg?.points[lastSeg.points.length - 1];
+
+      setFromPlace({
+        id: summary.from.id,
+        name: summary.from.name,
+        category: 'BUILDING',
+        buildingId: firstSeg?.buildingId ?? null,
+        buildingName: null,
+        floor: firstSeg?.floor ?? 0,
+        position: firstPt
+          ? { x: firstPt.x, y: firstPt.y }
+          : mapInfo.defaultCenter,
+      });
+      setToPlace({
+        id: summary.to.id,
+        name: summary.to.name,
+        category: 'BUILDING',
+        buildingId: lastSeg?.buildingId ?? null,
+        buildingName: null,
+        floor: lastSeg?.floor ?? 0,
+        position: lastPt
+          ? { x: lastPt.x, y: lastPt.y }
+          : mapInfo.defaultCenter,
+      });
+      setRouteResult(shared.route);
+      setActiveStepIndex(0);
+      openRouteArtifact({
+        artifactId: createId('artifact'),
+        title: shared.title,
+        subtitle: '공유받은 경로',
+      });
+    },
+    [
+      mapInfo.defaultCenter,
+      openRouteArtifact,
+      setActiveStepIndex,
+      setArtifactError,
+      setFromPlace,
+      setRouteOptions,
+      setToPlace,
+    ]
+  );
+
   return {
     mapInfo,
     buildings,
@@ -935,6 +1081,7 @@ export function useMapNavigation({
     selectedBuilding,
     setSelectedBuilding,
     setRouteServerError,
+    setArtifactError,
     bumpRequestId,
     clearNavigationView,
     loadMapAndBuildings,
@@ -949,6 +1096,8 @@ export function useMapNavigation({
     handleCloseBuildingDetail,
     handleSetBuildingAsEndpoint,
     handleOpenNextCourseRoute,
+    handleOpenSavedRoute,
+    handleOpenSharedRoute,
     handleFallbackToMock,
     handleRetryLiveServer,
   };

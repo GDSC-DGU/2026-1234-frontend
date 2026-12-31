@@ -137,6 +137,7 @@ export const AccountSessionModal: React.FC<AccountSessionModalProps> = ({
               <ul className="m-0 list-disc space-y-1 pl-4 text-[12.5px] text-[#555]">
                 <li>대화 기록 및 답변 카드</li>
                 <li>내 시간표 및 오늘 메시지 사용량</li>
+                <li>저장한 경로 및 공유 링크</li>
                 <li>서버에 저장된 화면 설정 (캐릭터·홈 위젯 구성)</li>
                 <li>서비스 내 사용자 정보 (이메일·이름·프로필 사진)</li>
               </ul>
