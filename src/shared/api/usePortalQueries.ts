@@ -4,6 +4,8 @@ import { getCurrentFirebaseUser } from './firebaseAuth';
 import {
   deleteConversation,
   fetchConversations,
+  fetchMySettings,
+  fetchTodayCafeteria,
   PortalApiError,
 } from './portalApi';
 import { queryClient, queryKeys } from './queryClient';
@@ -71,6 +73,23 @@ export function useConversationsQuery(enabled: boolean) {
       return res.items;
     },
     enabled,
+  });
+}
+
+export function useUserSettingsQuery(userId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.userSettings(userId),
+    queryFn: fetchMySettings,
+    enabled: userId !== null,
+  });
+}
+
+export function useTodayCafeteriaQuery(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.todayCafeteria(),
+    queryFn: fetchTodayCafeteria,
+    enabled,
+    staleTime: 5 * 60_000,
   });
 }
 

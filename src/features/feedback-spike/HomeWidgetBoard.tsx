@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
+import { PortalApiError } from '../../shared/api/portalApi';
+import { useTodayCafeteriaQuery } from '../../shared/api/usePortalQueries';
 import { useTimetableQuery } from '../../shared/api/useTimetableQueries';
 import type { Day } from '../../shared/types/timetable';
 import { Icon, type IconName } from '../../shared/ui/Icon';
+import {
+  formatShortDate,
+  summarizeCafeteriaMenu,
+} from './cafeteriaSummary';
 import { MascotProfileSelector } from './MascotProfileSelector';
 import {
   HOME_WIDGET_META,
@@ -45,11 +51,17 @@ const DAY_LABELS: Record<Day, string> = {
   SUN: '일',
 };
 
-const SAMPLE_CAFETERIA_MENUS = [
-  { floor: '상록원 1층', menu: '치즈돈까스 · 우동 세트', price: '6,000원' },
-  { floor: '상록원 2층', menu: '제육덮밥 · 미역국', price: '5,500원' },
-  { floor: '상록원 3층', menu: '소고기쌀국수 · 짜조', price: '6,500원' },
-];
+function toSafeExternalUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+      ? parsed.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 const CHECKLIST_STORAGE_KEY = 'akobot_spike_freshman_checklist_v1';
 const CHECKLIST_TOTAL = 4;
@@ -92,7 +104,14 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
   const mascotId = useMascotStore((s) => s.mascotId);
   const mascot = getMascotMeta(mascotId);
 
-  const timetableQuery = useTimetableQuery(isAuthenticated);
+  const visibleWidgets = order.filter((id) => enabled.includes(id));
+  const isTimetableVisible = visibleWidgets.includes('timetable');
+  const isCafeteriaVisible = visibleWidgets.includes('cafeteria');
+
+  const timetableQuery = useTimetableQuery(
+    isAuthenticated && isTimetableVisible
+  );
+  const cafeteriaQuery = useTodayCafeteriaQuery(isCafeteriaVisible);
   const courses = timetableQuery.data?.courses ?? [];
   const todayDay = WEEKDAY_MAP[new Date().getDay()];
   const todayCourses = todayDay
@@ -102,7 +121,6 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
     : [];
 
   const freshmanProgress = readFreshmanProgress();
-  const visibleWidgets = order.filter((id) => enabled.includes(id));
 
   const handleSearchSubmit = () => {
     const trimmed = searchValue.trim();
@@ -203,6 +221,24 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
                     </p>
                   )}
                 </div>
+              ) : timetableQuery.isLoading && !timetableQuery.data ? (
+                <p className="m-0 rounded-xl bg-paper px-3 py-3 text-xs text-muted">
+                  오늘 시간표를 불러오는 중...
+                </p>
+              ) : timetableQuery.isError && !timetableQuery.data ? (
+                <div className="rounded-xl bg-paper p-3 text-left">
+                  <p className="m-0 text-xs text-[#c2410c]">
+                    시간표를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={timetableQuery.isFetching}
+                    onClick={() => void timetableQuery.refetch()}
+                    className="mt-2 inline-flex items-center gap-1 rounded-lg border-0 bg-sidebar px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-orange-soft hover:text-orange disabled:opacity-50"
+                  >
+                    {timetableQuery.isFetching ? '불러오는 중...' : '다시 시도'}
+                  </button>
+                </div>
               ) : todayCourses.length === 0 ? (
                 <p className="m-0 rounded-xl bg-paper px-3 py-3 text-xs text-muted">
                   오늘은 예정된 수업이 없어요.
@@ -296,7 +332,24 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
           </section>
         );
 
-      case 'cafeteria':
+      case 'cafeteria': {
+        const data = cafeteriaQuery.data;
+        const safeUrl = toSafeExternalUrl(data?.url);
+        const orderedCafeterias = data
+          ? [...data.cafeterias].sort((a, b) => {
+              const aOpen = !a.closed && a.meals.length > 0 ? 0 : 1;
+              const bOpen = !b.closed && b.meals.length > 0 ? 0 : 1;
+              return aOpen - bOpen;
+            })
+          : [];
+        const hasOpenCafeteria = orderedCafeterias.some(
+          (c) => !c.closed && c.meals.length > 0
+        );
+        const cafeteriaErrorMessage =
+          cafeteriaQuery.error instanceof PortalApiError
+            ? cafeteriaQuery.error.message
+            : '학식 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+
         return (
           <section
             key={id}
@@ -304,44 +357,101 @@ export const HomeWidgetBoard: React.FC<HomeWidgetBoardProps> = ({
             className="flex flex-col justify-between rounded-2xl bg-sidebar p-4"
           >
             <div>
-              <div className="mb-2.5 flex items-center justify-between">
+              <div className="mb-2.5 flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-ink">오늘의 학식</span>
-                <span className="rounded-full bg-paper px-2 py-0.5 text-[10px] font-semibold text-muted">
-                  샘플
-                </span>
-              </div>
-              <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-                {SAMPLE_CAFETERIA_MENUS.map((item) => (
-                  <li
-                    key={item.floor}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-paper px-3 py-2"
+                {data && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      data.stale
+                        ? 'bg-orange-soft text-orange'
+                        : 'bg-paper text-muted'
+                    }`}
                   >
-                    <div className="min-w-0">
-                      <span className="block text-[10px] font-semibold text-orange">
-                        {item.floor}
-                      </span>
-                      <span className="block truncate text-xs font-medium text-ink">
-                        {item.menu}
-                      </span>
-                    </div>
-                    <span className="shrink-0 font-display text-[11px] font-semibold text-muted">
-                      {item.price}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+                    {data.stale
+                      ? `이전 메뉴 (${formatShortDate(data.date)})`
+                      : formatShortDate(data.date)}
+                  </span>
+                )}
+              </div>
+
+              {cafeteriaQuery.isLoading && !data ? (
+                <p className="m-0 rounded-xl bg-paper px-3 py-3 text-xs text-muted">
+                  오늘의 상록원 메뉴를 불러오는 중...
+                </p>
+              ) : cafeteriaQuery.isError && !data ? (
+                <div className="rounded-xl bg-paper p-3 text-left">
+                  <p className="m-0 text-xs text-[#c2410c]">
+                    {cafeteriaErrorMessage}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={cafeteriaQuery.isFetching}
+                    onClick={() => void cafeteriaQuery.refetch()}
+                    className="mt-2 inline-flex items-center gap-1 rounded-lg border-0 bg-sidebar px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-orange-soft hover:text-orange disabled:opacity-50"
+                  >
+                    {cafeteriaQuery.isFetching ? '불러오는 중...' : '다시 시도'}
+                  </button>
+                </div>
+              ) : !hasOpenCafeteria && data?.note ? (
+                <p className="m-0 rounded-xl bg-paper px-3 py-3 text-xs text-muted">
+                  {data.note}
+                </p>
+              ) : orderedCafeterias.length === 0 ? (
+                <p className="m-0 rounded-xl bg-paper px-3 py-3 text-xs text-muted">
+                  오늘 등록된 학식 메뉴가 없어요.
+                </p>
+              ) : (
+                <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                  {orderedCafeterias.slice(0, 3).map((entry) => {
+                    const { summary, mealLabel } = summarizeCafeteriaMenu(entry);
+                    return (
+                      <li
+                        key={entry.name}
+                        className="flex items-center justify-between gap-2 rounded-xl bg-paper px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <span className="block truncate text-[10px] font-semibold text-orange">
+                            {entry.name}
+                          </span>
+                          <span className="block truncate text-xs font-medium text-ink">
+                            {summary}
+                          </span>
+                        </div>
+                        <span className="shrink-0 rounded bg-sidebar px-1.5 py-0.5 text-[10px] font-semibold text-muted">
+                          {mealLabel}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
-            <button
-              type="button"
-              disabled={isInputBusy}
-              onClick={() => onSendMessage('오늘 학생식당 점심 메뉴 알려줘')}
-              className="mt-3 inline-flex w-fit items-center gap-1 rounded-lg border-0 bg-paper px-2.5 py-1.5 text-[11px] font-semibold text-[#444] transition-colors hover:bg-orange-soft hover:text-orange"
-            >
-              <span>실시간 학식 물어보기</span>
-              <Icon name="arrow" size={12} />
-            </button>
+
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={isInputBusy}
+                onClick={() => onSendMessage('오늘 학생식당 점심 메뉴 알려줘')}
+                className="inline-flex w-fit items-center gap-1 rounded-lg border-0 bg-paper px-2.5 py-1.5 text-[11px] font-semibold text-[#444] transition-colors hover:bg-orange-soft hover:text-orange"
+              >
+                <span>전체 학식 물어보기</span>
+                <Icon name="arrow" size={12} />
+              </button>
+              {safeUrl && (
+                <a
+                  href={safeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg bg-paper px-2.5 py-1.5 text-[11px] font-semibold text-muted no-underline transition-colors hover:bg-orange-soft hover:text-orange"
+                >
+                  <span>생협 원문</span>
+                  <Icon name="external" size={11} />
+                </a>
+              )}
+            </div>
           </section>
         );
+      }
 
       case 'freshman':
         return (

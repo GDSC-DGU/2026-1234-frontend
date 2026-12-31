@@ -69,6 +69,21 @@ interface PersistedState {
   enabled: HomeWidgetId[];
 }
 
+function dedupeValidWidgetIds(raw: unknown): HomeWidgetId[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<HomeWidgetId>();
+  const valid: HomeWidgetId[] = [];
+  for (const item of raw) {
+    const str = String(item);
+    if (VALID_WIDGET_IDS.has(str) && !seen.has(str as HomeWidgetId)) {
+      const id = str as HomeWidgetId;
+      seen.add(id);
+      valid.push(id);
+    }
+  }
+  return valid;
+}
+
 function loadInitial(): PersistedState {
   if (typeof window === 'undefined') {
     return {
@@ -89,19 +104,11 @@ function loadInitial(): PersistedState {
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     const layoutMode: HomeLayoutMode =
       parsed.layoutMode === 'widgets' ? 'widgets' : 'classic';
-    const orderRaw = Array.isArray(parsed.order)
-      ? parsed.order.filter((id): id is HomeWidgetId =>
-          VALID_WIDGET_IDS.has(String(id))
-        )
-      : [];
+    const orderRaw = dedupeValidWidgetIds(parsed.order);
     const missing = DEFAULT_WIDGET_ORDER.filter((id) => !orderRaw.includes(id));
     const order = [...orderRaw, ...missing];
 
-    const enabledRaw = Array.isArray(parsed.enabled)
-      ? parsed.enabled.filter((id): id is HomeWidgetId =>
-          VALID_WIDGET_IDS.has(String(id))
-        )
-      : DEFAULT_ENABLED_WIDGETS;
+    const enabledRaw = dedupeValidWidgetIds(parsed.enabled);
     const enabled =
       enabledRaw.length > 0 ? enabledRaw : DEFAULT_ENABLED_WIDGETS;
 
@@ -124,26 +131,67 @@ function persist(state: PersistedState) {
   }
 }
 
+export function normalizeServerHomeWidgets(homeWidgets: string[] | null): {
+  order: HomeWidgetId[];
+  enabled: HomeWidgetId[];
+} {
+  if (!Array.isArray(homeWidgets)) {
+    return {
+      order: DEFAULT_WIDGET_ORDER,
+      enabled: DEFAULT_ENABLED_WIDGETS,
+    };
+  }
+  const seen = new Set<HomeWidgetId>();
+  const valid: HomeWidgetId[] = [];
+  for (const raw of homeWidgets) {
+    if (VALID_WIDGET_IDS.has(raw) && !seen.has(raw as HomeWidgetId)) {
+      const id = raw as HomeWidgetId;
+      seen.add(id);
+      valid.push(id);
+    }
+  }
+  if (valid.length === 0) {
+    return {
+      order: DEFAULT_WIDGET_ORDER,
+      enabled: DEFAULT_ENABLED_WIDGETS,
+    };
+  }
+  const missing = DEFAULT_WIDGET_ORDER.filter((id) => !seen.has(id));
+  return {
+    order: [...valid, ...missing],
+    enabled: valid,
+  };
+}
+
 interface HomeWidgetsState extends PersistedState {
+  isServerSynced: boolean;
+  userChangeSeq: number;
+  lastActionWasReset: boolean;
   setLayoutMode: (mode: HomeLayoutMode) => void;
   toggleWidget: (id: HomeWidgetId) => void;
   moveWidget: (id: HomeWidgetId, direction: 'up' | 'down') => void;
   resetWidgets: () => void;
+  enterServerSession: () => void;
+  hydrateFromServer: (homeWidgets: string[] | null) => void;
+  reloadLocal: () => void;
 }
 
 const initial = loadInitial();
 
 export const useHomeWidgetsStore = create<HomeWidgetsState>((set) => ({
   ...initial,
+  isServerSynced: false,
+  userChangeSeq: 0,
+  lastActionWasReset: false,
 
   setLayoutMode: (layoutMode) =>
     set((state) => {
-      const next = {
+      const local = state.isServerSynced ? loadInitial() : state;
+      persist({
         layoutMode,
-        order: state.order,
-        enabled: state.enabled,
-      };
-      persist(next);
+        order: local.order,
+        enabled: local.enabled,
+      });
       return { layoutMode };
     }),
 
@@ -155,13 +203,18 @@ export const useHomeWidgetsStore = create<HomeWidgetsState>((set) => ({
       const enabled = isEnabled
         ? state.enabled.filter((item) => item !== id)
         : [...state.enabled, id];
-      const next = {
-        layoutMode: state.layoutMode,
-        order: state.order,
+      if (!state.isServerSynced) {
+        persist({
+          layoutMode: state.layoutMode,
+          order: state.order,
+          enabled,
+        });
+      }
+      return {
         enabled,
+        userChangeSeq: state.userChangeSeq + 1,
+        lastActionWasReset: false,
       };
-      persist(next);
-      return { enabled };
     }),
 
   moveWidget: (id, direction) =>
@@ -172,26 +225,70 @@ export const useHomeWidgetsStore = create<HomeWidgetsState>((set) => ({
       if (targetIdx < 0 || targetIdx >= state.order.length) return state;
       const order = [...state.order];
       [order[idx], order[targetIdx]] = [order[targetIdx], order[idx]];
-      const next = {
-        layoutMode: state.layoutMode,
+      if (!state.isServerSynced) {
+        persist({
+          layoutMode: state.layoutMode,
+          order,
+          enabled: state.enabled,
+        });
+      }
+      const prevVisible = state.order.filter((item) =>
+        state.enabled.includes(item)
+      );
+      const nextVisible = order.filter((item) => state.enabled.includes(item));
+      const visibleOrderChanged =
+        prevVisible.length !== nextVisible.length ||
+        prevVisible.some((item, i) => item !== nextVisible[i]);
+      return {
         order,
-        enabled: state.enabled,
+        userChangeSeq: visibleOrderChanged
+          ? state.userChangeSeq + 1
+          : state.userChangeSeq,
+        lastActionWasReset: visibleOrderChanged
+          ? false
+          : state.lastActionWasReset,
       };
-      persist(next);
-      return { order };
     }),
 
   resetWidgets: () =>
     set((state) => {
-      const next: PersistedState = {
-        layoutMode: state.layoutMode,
-        order: DEFAULT_WIDGET_ORDER,
-        enabled: DEFAULT_ENABLED_WIDGETS,
-      };
-      persist(next);
+      if (!state.isServerSynced) {
+        persist({
+          layoutMode: state.layoutMode,
+          order: DEFAULT_WIDGET_ORDER,
+          enabled: DEFAULT_ENABLED_WIDGETS,
+        });
+      }
       return {
         order: DEFAULT_WIDGET_ORDER,
         enabled: DEFAULT_ENABLED_WIDGETS,
+        userChangeSeq: state.userChangeSeq + 1,
+        lastActionWasReset: true,
+      };
+    }),
+
+  enterServerSession: () => set({ isServerSynced: true }),
+
+  hydrateFromServer: (homeWidgets) =>
+    set(() => {
+      const normalized = normalizeServerHomeWidgets(homeWidgets);
+      return {
+        order: normalized.order,
+        enabled: normalized.enabled,
+        isServerSynced: true,
+        lastActionWasReset: false,
+      };
+    }),
+
+  reloadLocal: () =>
+    set((state) => {
+      const local = loadInitial();
+      return {
+        layoutMode: state.layoutMode,
+        order: local.order,
+        enabled: local.enabled,
+        isServerSynced: false,
+        lastActionWasReset: false,
       };
     }),
 }));

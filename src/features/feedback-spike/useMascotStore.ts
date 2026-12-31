@@ -98,20 +98,25 @@ export const MASCOTS: MascotMeta[] = [
 ];
 
 const STORAGE_KEY = 'akobot_spike_mascot_v1';
+export const DEFAULT_MASCOT_ID: MascotId = 'paduck-nyang';
 
 const VALID_IDS = new Set<string>(MASCOTS.map((m) => m.id));
 
+export function isValidMascotId(value: unknown): value is MascotId {
+  return typeof value === 'string' && VALID_IDS.has(value);
+}
+
 function loadInitialMascot(): MascotId {
-  if (typeof window === 'undefined') return 'paduck-nyang';
+  if (typeof window === 'undefined') return DEFAULT_MASCOT_ID;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw && VALID_IDS.has(raw)) {
-      return raw as MascotId;
+    if (raw && isValidMascotId(raw)) {
+      return raw;
     }
   } catch {
     // ignore
   }
-  return 'paduck-nyang';
+  return DEFAULT_MASCOT_ID;
 }
 
 function persistMascot(id: MascotId) {
@@ -129,23 +134,49 @@ export function getMascotMeta(id: MascotId): MascotMeta {
 
 interface MascotState {
   mascotId: MascotId;
+  isServerSynced: boolean;
+  userChangeSeq: number;
   setMascotId: (id: MascotId) => void;
   cycleMascot: () => void;
+  enterServerSession: () => void;
+  hydrateFromServer: (character: string | null) => void;
+  reloadLocal: () => void;
 }
 
 export const useMascotStore = create<MascotState>((set) => ({
   mascotId: loadInitialMascot(),
+  isServerSynced: false,
+  userChangeSeq: 0,
 
-  setMascotId: (mascotId) => {
-    persistMascot(mascotId);
-    set({ mascotId });
-  },
+  setMascotId: (mascotId) =>
+    set((state) => {
+      if (!state.isServerSynced) {
+        persistMascot(mascotId);
+      }
+      return { mascotId, userChangeSeq: state.userChangeSeq + 1 };
+    }),
 
   cycleMascot: () =>
     set((state) => {
       const idx = MASCOTS.findIndex((m) => m.id === state.mascotId);
       const next = MASCOTS[(idx + 1) % MASCOTS.length].id;
-      persistMascot(next);
-      return { mascotId: next };
+      if (!state.isServerSynced) {
+        persistMascot(next);
+      }
+      return { mascotId: next, userChangeSeq: state.userChangeSeq + 1 };
+    }),
+
+  enterServerSession: () => set({ isServerSynced: true }),
+
+  hydrateFromServer: (character) =>
+    set({
+      mascotId: isValidMascotId(character) ? character : DEFAULT_MASCOT_ID,
+      isServerSynced: true,
+    }),
+
+  reloadLocal: () =>
+    set({
+      mascotId: loadInitialMascot(),
+      isServerSynced: false,
     }),
 }));

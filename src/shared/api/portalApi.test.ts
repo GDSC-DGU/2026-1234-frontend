@@ -7,8 +7,11 @@ vi.mock('./firebaseAuth', () => ({
 import { getFirebaseIdToken } from './firebaseAuth';
 import {
   deleteMe,
+  fetchMySettings,
+  fetchTodayCafeteria,
   PortalApiError,
   sendConversationMessage,
+  updateMySettings,
 } from './portalApi';
 
 describe('portalApi.deleteMe', () => {
@@ -128,6 +131,122 @@ describe('portalApi.sendConversationMessage', () => {
         content: '지금 여기서 신공학관 어떻게 가?',
         location,
       }),
+    });
+  });
+});
+
+describe('portalApi user settings & cafeteria', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('GET /api/v1/users/me/settings로 캐릭터와 홈 위젯 설정을 조회한다', async () => {
+    vi.mocked(getFirebaseIdToken).mockResolvedValueOnce('valid-token');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          character: 'akonyang',
+          homeWidgets: ['search', 'cafeteria'],
+        }),
+        { status: 200 }
+      )
+    );
+
+    const res = await fetchMySettings();
+
+    expect(res).toEqual({
+      character: 'akonyang',
+      homeWidgets: ['search', 'cafeteria'],
+    });
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/users/me/settings', {
+      headers: { Authorization: 'Bearer valid-token' },
+    });
+  });
+
+  it('PATCH /api/v1/users/me/settings로 보낸 필드만 수정한다', async () => {
+    vi.mocked(getFirebaseIdToken).mockResolvedValueOnce('valid-token');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          character: 'gamduck',
+          homeWidgets: null,
+        }),
+        { status: 200 }
+      )
+    );
+
+    const res = await updateMySettings({ homeWidgets: null });
+
+    expect(res.homeWidgets).toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/users/me/settings', {
+      method: 'PATCH',
+      headers: {
+        Authorization: 'Bearer valid-token',
+        'Content-Type': 'application/json; charset=utf-8',
+      },
+      body: JSON.stringify({ homeWidgets: null }),
+    });
+  });
+
+  it('GET /api/v1/cafeterias/today를 인증 없이 조회한다', async () => {
+    const mockToday = {
+      date: '2026-12-31',
+      cafeterias: [
+        {
+          name: '상록원 3층',
+          closed: false,
+          meals: [{ meal: '중식', corner: '집밥', menu: '제육볶음' }],
+        },
+      ],
+      stale: false,
+      note: null,
+      url: 'https://dgucoop.dongguk.edu/store/store.php?w=4&l=2&j=0',
+    };
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify(mockToday), { status: 200 })
+    );
+
+    const res = await fetchTodayCafeteria();
+
+    expect(res).toEqual(mockToday);
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/cafeterias/today');
+  });
+
+  it('학식 조회가 503 SOURCE_UNAVAILABLE이면 PortalApiError를 던진다', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: { code: 'SOURCE_UNAVAILABLE', message: 'upstream down' },
+        }),
+        { status: 503 }
+      )
+    );
+
+    await expect(fetchTodayCafeteria()).rejects.toMatchObject({
+      status: 503,
+      code: 'SOURCE_UNAVAILABLE',
+    });
+  });
+
+  it('학식 조회가 200 OK 비-JSON 응답이면 500 INTERNAL_ERROR를 던진다', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response('<html>not json</html>', { status: 200 })
+    );
+
+    await expect(fetchTodayCafeteria()).rejects.toMatchObject({
+      status: 500,
+      code: 'INTERNAL_ERROR',
+    });
+  });
+
+  it('학식 조회가 200 OK이지만 cafeterias 배열이 없으면 500 INTERNAL_ERROR를 던진다', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ date: '2026-12-31' }), { status: 200 })
+    );
+
+    await expect(fetchTodayCafeteria()).rejects.toMatchObject({
+      status: 500,
+      code: 'INTERNAL_ERROR',
     });
   });
 });
