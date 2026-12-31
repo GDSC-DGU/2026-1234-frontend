@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 
 import { AccountSessionModal } from '../features/auth/AccountSessionModal';
 import { useAuthSession } from '../features/auth/useAuthSession';
 import { createId } from '../features/chat-assistant/chatReplyFormatters';
+import { useUserSettingsSync } from '../features/feedback-spike/useUserSettingsSync';
 import { useRouteUiStore } from '../shared/store/useRouteUiStore';
 import { useWorkspaceUiStore } from '../shared/store/useWorkspaceUiStore';
 import { Icon } from '../shared/ui/Icon';
@@ -126,6 +127,8 @@ export const GuideWorkspacePage: React.FC = () => {
       resetWorkspaceUi();
     },
   });
+
+  useUserSettingsSync(auth.currentUser?.id ?? null);
 
   const chat = useWorkspaceChat({
     currentUser: auth.currentUser,
