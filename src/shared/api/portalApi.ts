@@ -3,6 +3,8 @@ import {
   ConversationListResponse,
   ConversationSummary,
   CreateConversationRequest,
+  GuideTopic,
+  GuideUsageResponse,
   PortalErrorCode,
   SendMessageRequest,
   SendMessageResponse,
@@ -138,9 +140,79 @@ export async function fetchTodayCafeteria(): Promise<TodayCafeteriaResponse> {
   return data as TodayCafeteriaResponse;
 }
 
+// GET /guides/usage (로그인 불필요: 아코봇 사용법 안내, AI·하루 한도와 무관)
+export async function fetchUsageGuide(
+  topic: GuideTopic = 'ALL'
+): Promise<GuideUsageResponse> {
+  const query =
+    topic !== 'ALL' ? `?topic=${encodeURIComponent(topic)}` : '';
+  const url = `${DEFAULT_API_BASE}/guides/usage${query}`;
+  let response: Response;
+  try {
+    response = await fetch(url);
+  } catch (err) {
+    throw new PortalApiError(
+      0,
+      'INTERNAL_ERROR',
+      err instanceof Error ? err.message : 'Network error'
+    );
+  }
+
+  let data: unknown = null;
+  try {
+    data = await response.json();
+  } catch {
+    // ignore non-json error body
+  }
+
+  if (!response.ok) {
+    const errPayload = data as {
+      error?: { code?: PortalErrorCode; message?: string };
+    } | null;
+    const code: PortalErrorCode =
+      errPayload?.error?.code ?? 'INTERNAL_ERROR';
+    const debugMessage =
+      errPayload?.error?.message ?? `HTTP ${response.status}`;
+    throw new PortalApiError(response.status, code, debugMessage);
+  }
+
+  if (
+    typeof data !== 'object' ||
+    data === null ||
+    typeof (data as { markdown?: unknown }).markdown !== 'string' ||
+    !Array.isArray((data as { sections?: unknown }).sections) ||
+    !Array.isArray((data as { examples?: unknown }).examples)
+  ) {
+    throw new PortalApiError(
+      500,
+      'INTERNAL_ERROR',
+      'Invalid usage guide response payload'
+    );
+  }
+
+  return data as GuideUsageResponse;
+}
+
 // GET /conversations
-export async function fetchConversations(): Promise<ConversationListResponse> {
-  return requestAuthJson<ConversationListResponse>('/conversations');
+export interface FetchConversationsParams {
+  limit?: number;
+  offset?: number;
+}
+
+export async function fetchConversations(
+  params?: FetchConversationsParams
+): Promise<ConversationListResponse> {
+  const search = new URLSearchParams();
+  if (params?.limit !== undefined) {
+    search.set('limit', String(params.limit));
+  }
+  if (params?.offset !== undefined && params.offset > 0) {
+    search.set('offset', String(params.offset));
+  }
+  const query = search.toString();
+  return requestAuthJson<ConversationListResponse>(
+    query ? `/conversations?${query}` : '/conversations'
+  );
 }
 
 // POST /conversations
@@ -154,10 +226,28 @@ export async function createConversation(
 }
 
 // GET /conversations/{id}
+export interface FetchConversationDetailParams {
+  limit?: number;
+  beforeId?: number;
+}
+
 export async function fetchConversationDetail(
-  conversationId: number
+  conversationId: number,
+  params?: FetchConversationDetailParams
 ): Promise<ConversationDetail> {
-  return requestAuthJson<ConversationDetail>(`/conversations/${conversationId}`);
+  const search = new URLSearchParams();
+  if (params?.limit !== undefined) {
+    search.set('limit', String(params.limit));
+  }
+  if (params?.beforeId !== undefined) {
+    search.set('beforeId', String(params.beforeId));
+  }
+  const query = search.toString();
+  return requestAuthJson<ConversationDetail>(
+    query
+      ? `/conversations/${conversationId}?${query}`
+      : `/conversations/${conversationId}`
+  );
 }
 
 // DELETE /conversations/{id}

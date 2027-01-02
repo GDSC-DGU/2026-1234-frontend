@@ -15,6 +15,9 @@ interface NavSidebarProps {
   recentItems: SidebarHistoryItem[];
   conversations: ConversationSummary[];
   conversationsStatus?: 'idle' | 'loading' | 'error' | 'loaded';
+  hasMoreConversations?: boolean;
+  isLoadingMoreConversations?: boolean;
+  loadMoreConversationsError?: string | null;
   activeConversationId: number | null;
   deletingConversationIds?: ReadonlySet<number>;
   user: UserResponse | null;
@@ -26,6 +29,7 @@ interface NavSidebarProps {
   onSelectConversation: (id: number) => void;
   onDeleteConversation: (id: number) => void;
   onRetryConversations?: () => void;
+  onLoadMoreConversations?: () => void;
   onSignIn: () => void;
   onSignOut: () => void;
   onRetryLiveServer: () => void;
@@ -52,6 +56,9 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
   recentItems,
   conversations,
   conversationsStatus = 'loaded',
+  hasMoreConversations = false,
+  isLoadingMoreConversations = false,
+  loadMoreConversationsError = null,
   activeConversationId,
   deletingConversationIds,
   user,
@@ -63,6 +70,7 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
   onSelectConversation,
   onDeleteConversation,
   onRetryConversations,
+  onLoadMoreConversations,
   onSignIn,
   onSignOut,
   onRetryLiveServer,
@@ -171,47 +179,68 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
             ) : conversations.length === 0 ? (
               <span className="history-empty">아직 저장된 대화가 없어요</span>
             ) : (
-              conversations.map((conv) => {
-                const isDeleting = deletingConversationIds?.has(conv.id) ?? false;
-                return (
-                  <div
-                    key={conv.id}
-                    className={
-                      activeConversationId === conv.id
-                        ? 'history-row active'
-                        : 'history-row'
-                    }
-                  >
+              <>
+                {conversations.map((conv) => {
+                  const isDeleting = deletingConversationIds?.has(conv.id) ?? false;
+                  return (
+                    <div
+                      key={conv.id}
+                      className={
+                        activeConversationId === conv.id
+                          ? 'history-row active'
+                          : 'history-row'
+                      }
+                    >
+                      <button
+                        type="button"
+                        className="history-select-btn"
+                        disabled={isDeleting}
+                        onClick={() => {
+                          onSelectConversation(conv.id);
+                          onCloseMobile?.();
+                        }}
+                        title={conv.title}
+                      >
+                        {conv.title}
+                      </button>
+                      <button
+                        type="button"
+                        className="history-delete-btn"
+                        disabled={isDeleting}
+                        aria-busy={isDeleting || undefined}
+                        aria-label={`${conv.title} 대화 삭제`}
+                        title={isDeleting ? '삭제 중...' : '대화 삭제'}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (isDeleting) return;
+                          onDeleteConversation(conv.id);
+                        }}
+                      >
+                        <Icon name="trash" size={14} />
+                      </button>
+                    </div>
+                  );
+                })}
+                {hasMoreConversations && onLoadMoreConversations && (
+                  <>
                     <button
                       type="button"
-                      className="history-select-btn"
-                      disabled={isDeleting}
-                      onClick={() => {
-                        onSelectConversation(conv.id);
-                        onCloseMobile?.();
-                      }}
-                      title={conv.title}
+                      className="history-load-more-btn"
+                      disabled={isLoadingMoreConversations}
+                      onClick={onLoadMoreConversations}
                     >
-                      {conv.title}
+                      {isLoadingMoreConversations
+                        ? '불러오는 중...'
+                        : '이전 대화 더 보기'}
                     </button>
-                    <button
-                      type="button"
-                      className="history-delete-btn"
-                      disabled={isDeleting}
-                      aria-busy={isDeleting || undefined}
-                      aria-label={`${conv.title} 대화 삭제`}
-                      title={isDeleting ? '삭제 중...' : '대화 삭제'}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (isDeleting) return;
-                        onDeleteConversation(conv.id);
-                      }}
-                    >
-                      <Icon name="trash" size={14} />
-                    </button>
-                  </div>
-                );
-              })
+                    {loadMoreConversationsError && (
+                      <span className="history-load-more-error" role="alert">
+                        {loadMoreConversationsError}
+                      </span>
+                    )}
+                  </>
+                )}
+              </>
             )
           ) : recentItems.length === 0 ? (
             <span className="history-empty">로그인하면 대화가 저장돼요</span>

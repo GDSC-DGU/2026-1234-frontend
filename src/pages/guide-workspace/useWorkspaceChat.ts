@@ -5,11 +5,13 @@ import { shouldRequestLocationForChatQuery } from '../../features/geolocation/ch
 import {
   createConversation,
   fetchConversationDetail,
+  fetchUsageGuide,
   PortalApiError,
   sendConversationMessage,
 } from '../../shared/api/portalApi';
 import { fetchNextCourse } from '../../shared/api/timetableApi';
 import {
+  flattenConversationPages,
   invalidateConversationsCache,
   prependConversationCache,
   useConversationsQuery,
@@ -24,12 +26,14 @@ import type { Point } from '../../shared/types/api';
 import type { MessageResponse, UserResponse } from '../../shared/types/portal';
 import type { NavSectionKey } from '../../shared/types/ui';
 import type { ChatMessage } from '../../widgets/chat-panel/ChatPanel';
-import { isMobileViewport } from './constants';
+import { isMobileViewport, USAGE_GUIDE_PROMPT } from './constants';
 import { runGuestCampusQuery } from './runGuestCampusQuery';
 import type {
   AppendAssistantMessageFn,
   MapNavigationController,
 } from './useMapNavigation';
+
+const MESSAGES_PAGE_SIZE = 30;
 
 function mapServerMessage(
   msg: MessageResponse,
@@ -98,16 +102,34 @@ export function useWorkspaceChat({
   >(null);
   const [isLoadingConversation, setIsLoadingConversation] =
     useState<boolean>(false);
+  const [hasMoreMessages, setHasMoreMessages] = useState<boolean>(false);
+  const [isLoadingOlderMessages, setIsLoadingOlderMessages] =
+    useState<boolean>(false);
+  const [olderMessagesError, setOlderMessagesError] = useState<string | null>(
+    null
+  );
   const [deletingConversationIds, setDeletingConversationIds] = useState<
     ReadonlySet<number>
   >(() => new Set());
 
   const currentUserId = currentUser?.id ?? null;
   const conversationsQuery = useConversationsQuery(currentUserId);
-  const conversations = currentUser ? (conversationsQuery.data ?? []) : [];
+  const conversations = currentUser
+    ? flattenConversationPages(conversationsQuery.data?.pages)
+    : [];
+  const hasMoreConversations = Boolean(
+    currentUser && conversationsQuery.hasNextPage
+  );
+  const isLoadingMoreConversations = conversationsQuery.isFetchingNextPage;
+  const loadMoreConversationsError =
+    currentUser &&
+    conversations.length > 0 &&
+    conversationsQuery.isFetchNextPageError
+      ? '이전 대화를 불러오지 못했어요.'
+      : null;
   const conversationsStatus: 'idle' | 'loading' | 'error' | 'loaded' = !currentUser
     ? 'idle'
-    : conversationsQuery.isError
+    : conversationsQuery.isError && conversations.length === 0
     ? 'error'
     : conversationsQuery.isPending
     ? 'loading'
@@ -115,12 +137,23 @@ export function useWorkspaceChat({
   const retryConversations = useCallback(() => {
     void conversationsQuery.refetch();
   }, [conversationsQuery]);
+  const loadMoreConversations = useCallback(() => {
+    if (
+      !conversationsQuery.hasNextPage ||
+      conversationsQuery.isFetchingNextPage
+    ) {
+      return;
+    }
+    void conversationsQuery.fetchNextPage();
+  }, [conversationsQuery]);
   const deleteConversationMutation =
     useDeleteConversationMutation(currentUserId);
 
   const chatSessionVersionRef = useRef(0);
   const activeConversationIdRef = useRef<number | null>(null);
   const loadingConversationIdRef = useRef<number | null>(null);
+  const oldestServerMessageIdRef = useRef<number | null>(null);
+  const loadingOlderMessagesRef = useRef(false);
   const currentUserIdRef = useRef<number | null>(currentUser?.id ?? null);
   const deletingIdsRef = useRef<Set<number>>(new Set());
   const sendingSessionVerRef = useRef<number | null>(null);
@@ -138,8 +171,13 @@ export function useWorkspaceChat({
       chatSessionVersionRef.current += 1;
       activeConversationIdRef.current = null;
       loadingConversationIdRef.current = null;
+      oldestServerMessageIdRef.current = null;
+      loadingOlderMessagesRef.current = false;
       sendingSessionVerRef.current = null;
       setActiveConversationId(null);
+      setHasMoreMessages(false);
+      setIsLoadingOlderMessages(false);
+      setOlderMessagesError(null);
       if (opts?.clearMessages) {
         setIsLoading(false);
         setIsLoadingConversation(false);
@@ -205,19 +243,32 @@ export function useWorkspaceChat({
   const handleSelectConversation = async (convId: number) => {
     const sessionVer = ++chatSessionVersionRef.current;
     loadingConversationIdRef.current = convId;
+    oldestServerMessageIdRef.current = null;
+    loadingOlderMessagesRef.current = false;
     mapNav.bumpRequestId();
     setIsLoading(false);
     setIsLoadingConversation(true);
+    setHasMoreMessages(false);
+    setIsLoadingOlderMessages(false);
+    setOlderMessagesError(null);
     setActiveSection('chat');
     setIsDesktopChatCollapsed(false);
     try {
-      const detail = await fetchConversationDetail(convId);
+      const detail = await fetchConversationDetail(convId, {
+        limit: MESSAGES_PAGE_SIZE + 1,
+      });
       if (sessionVer !== chatSessionVersionRef.current) return;
       loadingConversationIdRef.current = null;
       activeConversationIdRef.current = detail.id;
       setActiveConversationId(detail.id);
+      const hasMore = detail.messages.length > MESSAGES_PAGE_SIZE;
+      const pageMessages = hasMore
+        ? detail.messages.slice(detail.messages.length - MESSAGES_PAGE_SIZE)
+        : detail.messages;
+      oldestServerMessageIdRef.current = pageMessages[0]?.id ?? null;
+      setHasMoreMessages(hasMore);
       setMessages(
-        detail.messages.map((m) =>
+        pageMessages.map((m) =>
           mapServerMessage(m, mapNav.mapInfo.defaultCenter)
         )
       );
@@ -243,6 +294,67 @@ export function useWorkspaceChat({
       if (sessionVer === chatSessionVersionRef.current) {
         loadingConversationIdRef.current = null;
         setIsLoadingConversation(false);
+      }
+    }
+  };
+
+  const handleLoadOlderMessages = async () => {
+    const convId = activeConversationIdRef.current;
+    const beforeId = oldestServerMessageIdRef.current;
+    if (
+      convId === null ||
+      beforeId === null ||
+      loadingOlderMessagesRef.current ||
+      isLoadingConversation
+    ) {
+      return;
+    }
+    const sessionVer = chatSessionVersionRef.current;
+    loadingOlderMessagesRef.current = true;
+    setIsLoadingOlderMessages(true);
+    setOlderMessagesError(null);
+    try {
+      const detail = await fetchConversationDetail(convId, {
+        limit: MESSAGES_PAGE_SIZE + 1,
+        beforeId,
+      });
+      if (
+        sessionVer !== chatSessionVersionRef.current ||
+        activeConversationIdRef.current !== convId
+      ) {
+        return;
+      }
+      const hasMore = detail.messages.length > MESSAGES_PAGE_SIZE;
+      const pageMessages = hasMore
+        ? detail.messages.slice(detail.messages.length - MESSAGES_PAGE_SIZE)
+        : detail.messages;
+      if (pageMessages.length > 0) {
+        oldestServerMessageIdRef.current = pageMessages[0].id;
+        setMessages((prev) => {
+          const existingIds = new Set(prev.map((m) => m.id));
+          const mapped = pageMessages
+            .map((m) => mapServerMessage(m, mapNav.mapInfo.defaultCenter))
+            .filter((m) => !existingIds.has(m.id));
+          return mapped.length > 0 ? [...mapped, ...prev] : prev;
+        });
+      }
+      setHasMoreMessages(hasMore && pageMessages.length > 0);
+    } catch (err) {
+      if (
+        sessionVer !== chatSessionVersionRef.current ||
+        activeConversationIdRef.current !== convId
+      ) {
+        return;
+      }
+      setOlderMessagesError(
+        err instanceof PortalApiError
+          ? err.message
+          : '이전 메시지를 불러오지 못했어요.'
+      );
+    } finally {
+      if (sessionVer === chatSessionVersionRef.current) {
+        loadingOlderMessagesRef.current = false;
+        setIsLoadingOlderMessages(false);
       }
     }
   };
@@ -308,6 +420,40 @@ export function useWorkspaceChat({
   const handleSendMessage = async (rawText: string) => {
     const text = rawText.trim();
     if (!text) return;
+
+    // 아코봇 사용법 안내 빠른 진입 (비로그인·하루 한도와 무관, AI 호출 없음)
+    if (text === USAGE_GUIDE_PROMPT && !useMock) {
+      const sessionVer = chatSessionVersionRef.current;
+      if (sendingSessionVerRef.current === sessionVer) return;
+      sendingSessionVerRef.current = sessionVer;
+      setMessages((prev) => [
+        ...prev,
+        { id: createId('msg-user'), role: 'user', text },
+      ]);
+      setIsLoading(true);
+      try {
+        const guide = await fetchUsageGuide('ALL');
+        if (sessionVer !== chatSessionVersionRef.current) return;
+        appendAssistantMessage(guide.markdown, {
+          suggestions: guide.examples.length > 0 ? guide.examples : undefined,
+        });
+      } catch (err) {
+        if (sessionVer !== chatSessionVersionRef.current) return;
+        const msg =
+          err instanceof PortalApiError
+            ? err.message
+            : '사용법 안내를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+        appendAssistantMessage(msg, { isError: true });
+      } finally {
+        if (sendingSessionVerRef.current === sessionVer) {
+          sendingSessionVerRef.current = null;
+        }
+        if (sessionVer === chatSessionVersionRef.current) {
+          setIsLoading(false);
+        }
+      }
+      return;
+    }
 
     // 다음 수업 길안내 빠른 진입 (시간표 API는 AI 없이 바로 동작)
     if (text === '다음 수업 가는 길 알려줘') {
@@ -509,14 +655,22 @@ export function useWorkspaceChat({
   return {
     conversations,
     conversationsStatus,
+    hasMoreConversations,
+    isLoadingMoreConversations,
+    loadMoreConversationsError,
     retryConversations,
+    loadMoreConversations,
     activeConversationId,
     isLoadingConversation,
+    hasMoreMessages,
+    isLoadingOlderMessages,
+    olderMessagesError,
     deletingConversationIds,
     isDeletingActiveConversation,
     resetChatSession,
     selectSection,
     handleSelectConversation,
+    handleLoadOlderMessages,
     handleDeleteConversation,
     handleSendMessage,
   };

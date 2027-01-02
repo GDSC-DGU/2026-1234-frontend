@@ -2186,6 +2186,72 @@ button {
   pointer-events: none;
 }
 
+.history-load-more-btn {
+  margin-top: 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  text-align: center;
+  background: rgba(17, 24, 39, 0.04);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.history-load-more-btn:hover:not(:disabled) {
+  background: rgba(249, 115, 22, 0.1);
+  color: var(--orange);
+}
+
+.history-load-more-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.history-load-more-error {
+  padding: 2px 10px 0;
+  font-size: 11px;
+  color: #dc2626;
+  text-align: center;
+}
+
+.load-older-messages-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0 12px;
+}
+
+.load-older-messages-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--sidebar);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.load-older-messages-btn:hover:not(:disabled) {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.load-older-messages-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.load-older-messages-error {
+  margin: 0;
+  font-size: 12px;
+  color: #dc2626;
+}
+
 .auth-cta-bar {
   display: flex;
   flex-direction: column;

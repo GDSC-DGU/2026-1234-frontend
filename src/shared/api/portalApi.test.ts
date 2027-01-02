@@ -7,8 +7,11 @@ vi.mock('./firebaseAuth', () => ({
 import { getFirebaseIdToken } from './firebaseAuth';
 import {
   deleteMe,
+  fetchConversationDetail,
+  fetchConversations,
   fetchMySettings,
   fetchTodayCafeteria,
+  fetchUsageGuide,
   PortalApiError,
   sendConversationMessage,
   updateMySettings,
@@ -248,5 +251,138 @@ describe('portalApi user settings & cafeteria', () => {
       status: 500,
       code: 'INTERNAL_ERROR',
     });
+  });
+});
+
+describe('portalApi.fetchUsageGuide', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('기본 호출 시 인증 없이 GET /api/v1/guides/usage를 호출한다', async () => {
+    const mockGuide = {
+      topic: 'ALL',
+      title: '아코봇 사용법',
+      sections: [{ title: '채팅', items: ['학식과 공지를 물어보세요.'] }],
+      examples: ['오늘 학식 알려줘'],
+      markdown: '## 아코봇 사용법\n\n학식과 공지를 물어보세요.',
+    };
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify(mockGuide), { status: 200 })
+    );
+
+    const res = await fetchUsageGuide();
+
+    expect(res).toEqual(mockGuide);
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/guides/usage');
+  });
+
+  it('특정 topic을 전달하면 쿼리스트링으로 함께 요청한다', async () => {
+    const mockGuide = {
+      topic: 'NAVIGATION',
+      title: '캠퍼스 길안내',
+      sections: [],
+      examples: [],
+      markdown: '## 캠퍼스 길안내',
+    };
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify(mockGuide), { status: 200 })
+    );
+
+    const res = await fetchUsageGuide('NAVIGATION');
+
+    expect(res.topic).toBe('NAVIGATION');
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/guides/usage?topic=NAVIGATION'
+    );
+  });
+
+  it('응답 형식이 잘못되면 500 INTERNAL_ERROR를 던진다', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ title: 'missing markdown' }), {
+        status: 200,
+      })
+    );
+
+    await expect(fetchUsageGuide()).rejects.toMatchObject({
+      status: 500,
+      code: 'INTERNAL_ERROR',
+    });
+  });
+
+  it('서버 오류 시 PortalApiError를 던진다', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: { code: 'INTERNAL_ERROR', message: 'server error' },
+        }),
+        { status: 500 }
+      )
+    );
+
+    await expect(fetchUsageGuide()).rejects.toMatchObject({
+      status: 500,
+      code: 'INTERNAL_ERROR',
+    });
+  });
+});
+
+describe('portalApi pagination params', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('fetchConversations에 limit과 offset을 전달하면 쿼리스트링으로 요청한다', async () => {
+    vi.mocked(getFirebaseIdToken).mockResolvedValueOnce('valid-token');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ items: [] }), { status: 200 })
+    );
+
+    await fetchConversations({ limit: 21, offset: 20 });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/conversations?limit=21&offset=20',
+      {
+        headers: { Authorization: 'Bearer valid-token' },
+      }
+    );
+  });
+
+  it('fetchConversations에서 offset이 0이면 limit만 쿼리스트링에 포함한다', async () => {
+    vi.mocked(getFirebaseIdToken).mockResolvedValueOnce('valid-token');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ items: [] }), { status: 200 })
+    );
+
+    await fetchConversations({ limit: 21, offset: 0 });
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/conversations?limit=21', {
+      headers: { Authorization: 'Bearer valid-token' },
+    });
+  });
+
+  it('fetchConversationDetail에 limit과 beforeId를 전달하면 쿼리스트링으로 요청한다', async () => {
+    vi.mocked(getFirebaseIdToken).mockResolvedValueOnce('valid-token');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          id: 7,
+          title: '대화',
+          createdAt: '2027-01-02T00:00:00Z',
+          updatedAt: '2027-01-02T00:00:00Z',
+          messages: [],
+        }),
+        { status: 200 }
+      )
+    );
+
+    await fetchConversationDetail(7, { limit: 31, beforeId: 42 });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/conversations/7?limit=31&beforeId=42',
+      {
+        headers: { Authorization: 'Bearer valid-token' },
+      }
+    );
   });
 });
