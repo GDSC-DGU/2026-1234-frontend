@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { RouteMode, type SavedRouteResponse } from '../../shared/types/api';
 import type { ChatArtifactPayload } from '../../shared/types/ui';
 import { Icon, type IconName } from '../../shared/ui/Icon';
@@ -41,6 +41,9 @@ interface ChatPanelProps {
   isLoading: boolean;
   isLoadingConversation?: boolean;
   isDeletingActiveConversation?: boolean;
+  hasMoreMessages?: boolean;
+  isLoadingOlderMessages?: boolean;
+  olderMessagesError?: string | null;
   useMock: boolean;
   currentUserId: number | null;
   isAuthenticated: boolean;
@@ -52,6 +55,7 @@ interface ChatPanelProps {
   avoidStairs: boolean;
   suggestions: PromptSuggestionItem[];
   onSendMessage: (text: string) => void;
+  onLoadOlderMessages?: () => void;
   onOpenArtifact: (artifact: ChatArtifactPayload) => void;
   onOpenSavedRoute?: (route: SavedRouteResponse) => void;
   onChangeMode: (mode: RouteMode) => void;
@@ -116,6 +120,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   isLoading,
   isLoadingConversation = false,
   isDeletingActiveConversation = false,
+  hasMoreMessages = false,
+  isLoadingOlderMessages = false,
+  olderMessagesError = null,
   useMock,
   currentUserId,
   isAuthenticated,
@@ -127,6 +134,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   avoidStairs,
   suggestions,
   onSendMessage,
+  onLoadOlderMessages,
   onOpenArtifact,
   onOpenSavedRoute,
   onChangeMode,
@@ -135,10 +143,12 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   onFallbackToMock,
   onSignIn,
 }) => {
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const latestTurnRef = useRef<HTMLDivElement | null>(null);
-  const prevUserCountRef = useRef(0);
+  const prevLastUserIdRef = useRef<string | null>(null);
   const prevLoadingConversationRef = useRef(isLoadingConversation);
+  const pendingScrollHeightRef = useRef<number | null>(null);
   const [anchorLatestTurn, setAnchorLatestTurn] = useState(false);
   const savedItems = useSavedItemsStore((s) => s.items);
   const saveArchiveItem = useSavedItemsStore((s) => s.saveItem);
@@ -148,11 +158,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const homeLayoutMode = useHomeWidgetsStore((s) => s.layoutMode);
   const setHomeLayoutMode = useHomeWidgetsStore((s) => s.setLayoutMode);
 
-  const userMessageCount = messages.reduce(
-    (count, m) => (m.role === 'user' ? count + 1 : count),
-    0
-  );
-
   let lastUserIndex = -1;
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     if (messages[i].role === 'user') {
@@ -160,30 +165,58 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       break;
     }
   }
+  const lastUserMessageId =
+    lastUserIndex >= 0 ? messages[lastUserIndex].id : null;
+
+  const handleRequestOlderMessages = () => {
+    if (!onLoadOlderMessages || isLoadingOlderMessages) return;
+    pendingScrollHeightRef.current =
+      messagesContainerRef.current?.scrollHeight ?? null;
+    onLoadOlderMessages();
+  };
+
+  useLayoutEffect(() => {
+    if (pendingScrollHeightRef.current === null || isLoadingOlderMessages) {
+      return;
+    }
+    const container = messagesContainerRef.current;
+    const prevHeight = pendingScrollHeightRef.current;
+    pendingScrollHeightRef.current = null;
+    if (!container) return;
+    const delta = container.scrollHeight - prevHeight;
+    if (delta > 0) {
+      container.scrollTop += delta;
+    }
+  }, [isLoadingOlderMessages, messages.length]);
 
   useEffect(() => {
     if (messages.length === 0) {
-      prevUserCountRef.current = 0;
+      prevLastUserIdRef.current = null;
+      pendingScrollHeightRef.current = null;
       setAnchorLatestTurn(false);
       return;
     }
 
     if (isLoadingConversation) {
       prevLoadingConversationRef.current = true;
+      pendingScrollHeightRef.current = null;
       setAnchorLatestTurn(false);
       return;
     }
 
     if (prevLoadingConversationRef.current) {
       prevLoadingConversationRef.current = false;
-      prevUserCountRef.current = userMessageCount;
+      prevLastUserIdRef.current = lastUserMessageId;
       setAnchorLatestTurn(false);
       messagesEndRef.current?.scrollIntoView({ block: 'end' });
       return;
     }
 
-    if (userMessageCount > prevUserCountRef.current) {
-      prevUserCountRef.current = userMessageCount;
+    if (
+      lastUserMessageId !== null &&
+      lastUserMessageId !== prevLastUserIdRef.current
+    ) {
+      prevLastUserIdRef.current = lastUserMessageId;
       setAnchorLatestTurn(true);
       requestAnimationFrame(() => {
         latestTurnRef.current?.scrollIntoView({
@@ -191,10 +224,10 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           block: 'start',
         });
       });
-    } else if (userMessageCount < prevUserCountRef.current) {
-      prevUserCountRef.current = userMessageCount;
+    } else if (lastUserMessageId === null) {
+      prevLastUserIdRef.current = null;
     }
-  }, [isLoadingConversation, messages.length, userMessageCount]);
+  }, [isLoadingConversation, lastUserMessageId, messages.length]);
 
   const latestUserPrompt =
     lastUserIndex >= 0 ? messages[lastUserIndex].text : '';
@@ -492,7 +525,31 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           대화 내용을 불러오고 있어요...
         </div>
       )}
-      <div className="messages" role="log" aria-live="polite">
+      <div
+        ref={messagesContainerRef}
+        className="messages"
+        role="log"
+        aria-live="polite"
+      >
+        {hasMoreMessages && onLoadOlderMessages && (
+          <div className="load-older-messages-row">
+            <button
+              type="button"
+              className="load-older-messages-btn"
+              disabled={isLoadingOlderMessages || isLoadingConversation}
+              onClick={handleRequestOlderMessages}
+            >
+              {isLoadingOlderMessages
+                ? '이전 메시지 불러오는 중...'
+                : '이전 메시지 더 보기'}
+            </button>
+            {olderMessagesError && (
+              <p className="load-older-messages-error" role="alert">
+                {olderMessagesError}
+              </p>
+            )}
+          </div>
+        )}
         {earlierMessages.map((msg, idx) => renderMessage(msg, idx))}
 
         <div

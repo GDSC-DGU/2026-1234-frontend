@@ -231,6 +231,9 @@ export const GuideWorkspacePage: React.FC = () => {
           recentItems={recentItems}
           conversations={chat.conversations}
           conversationsStatus={chat.conversationsStatus}
+          hasMoreConversations={chat.hasMoreConversations}
+          isLoadingMoreConversations={chat.isLoadingMoreConversations}
+          loadMoreConversationsError={chat.loadMoreConversationsError}
           activeConversationId={chat.activeConversationId}
           deletingConversationIds={chat.deletingConversationIds}
           user={auth.currentUser}
@@ -242,6 +245,7 @@ export const GuideWorkspacePage: React.FC = () => {
           onSelectConversation={(id) => void chat.handleSelectConversation(id)}
           onDeleteConversation={(id) => void chat.handleDeleteConversation(id)}
           onRetryConversations={chat.retryConversations}
+          onLoadMoreConversations={chat.loadMoreConversations}
           onSignIn={() => void auth.handleSignIn()}
           onSignOut={() => setIsLogoutConfirmOpen(true)}
           onRetryLiveServer={mapNav.handleRetryLiveServer}
@@ -285,6 +289,9 @@ export const GuideWorkspacePage: React.FC = () => {
             recentItems={recentItems}
             conversations={chat.conversations}
             conversationsStatus={chat.conversationsStatus}
+            hasMoreConversations={chat.hasMoreConversations}
+            isLoadingMoreConversations={chat.isLoadingMoreConversations}
+            loadMoreConversationsError={chat.loadMoreConversationsError}
             activeConversationId={chat.activeConversationId}
             deletingConversationIds={chat.deletingConversationIds}
             user={auth.currentUser}
@@ -300,6 +307,7 @@ export const GuideWorkspacePage: React.FC = () => {
               void chat.handleDeleteConversation(id)
             }
             onRetryConversations={chat.retryConversations}
+            onLoadMoreConversations={chat.loadMoreConversations}
             onSignIn={() => void auth.handleSignIn()}
             onSignOut={() => {
               setMobileMenuOpen(false);
@@ -319,6 +327,9 @@ export const GuideWorkspacePage: React.FC = () => {
         isLoading={isChatLoading}
         isLoadingConversation={chat.isLoadingConversation}
         isDeletingActiveConversation={chat.isDeletingActiveConversation}
+        hasMoreMessages={chat.hasMoreMessages}
+        isLoadingOlderMessages={chat.isLoadingOlderMessages}
+        olderMessagesError={chat.olderMessagesError}
         useMock={useMock}
         currentUserId={auth.currentUser?.id ?? null}
         isAuthenticated={auth.currentUser !== null}
@@ -330,6 +341,7 @@ export const GuideWorkspacePage: React.FC = () => {
         avoidStairs={avoidStairs}
         suggestions={useMock ? MOCK_SUGGESTIONS : LIVE_SUGGESTIONS}
         onSendMessage={chat.handleSendMessage}
+        onLoadOlderMessages={() => void chat.handleLoadOlderMessages()}
         onOpenArtifact={mapNav.handleOpenArtifact}
         onOpenSavedRoute={(route) => void mapNav.handleOpenSavedRoute(route)}
         onChangeMode={(m) =>

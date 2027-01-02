@@ -194,8 +194,25 @@ export async function fetchUsageGuide(
 }
 
 // GET /conversations
-export async function fetchConversations(): Promise<ConversationListResponse> {
-  return requestAuthJson<ConversationListResponse>('/conversations');
+export interface FetchConversationsParams {
+  limit?: number;
+  offset?: number;
+}
+
+export async function fetchConversations(
+  params?: FetchConversationsParams
+): Promise<ConversationListResponse> {
+  const search = new URLSearchParams();
+  if (params?.limit !== undefined) {
+    search.set('limit', String(params.limit));
+  }
+  if (params?.offset !== undefined && params.offset > 0) {
+    search.set('offset', String(params.offset));
+  }
+  const query = search.toString();
+  return requestAuthJson<ConversationListResponse>(
+    query ? `/conversations?${query}` : '/conversations'
+  );
 }
 
 // POST /conversations
@@ -209,10 +226,28 @@ export async function createConversation(
 }
 
 // GET /conversations/{id}
+export interface FetchConversationDetailParams {
+  limit?: number;
+  beforeId?: number;
+}
+
 export async function fetchConversationDetail(
-  conversationId: number
+  conversationId: number,
+  params?: FetchConversationDetailParams
 ): Promise<ConversationDetail> {
-  return requestAuthJson<ConversationDetail>(`/conversations/${conversationId}`);
+  const search = new URLSearchParams();
+  if (params?.limit !== undefined) {
+    search.set('limit', String(params.limit));
+  }
+  if (params?.beforeId !== undefined) {
+    search.set('beforeId', String(params.beforeId));
+  }
+  const query = search.toString();
+  return requestAuthJson<ConversationDetail>(
+    query
+      ? `/conversations/${conversationId}?${query}`
+      : `/conversations/${conversationId}`
+  );
 }
 
 // DELETE /conversations/{id}

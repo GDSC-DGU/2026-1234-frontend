@@ -1,9 +1,15 @@
+import type { InfiniteData } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import type { ConversationSummary } from '../types/portal';
 import {
+  type ConversationsPage,
+  flattenConversationPages,
+  prependConversationToInfiniteCache,
   removeConversationFromCache,
+  removeConversationFromInfiniteCache,
   restoreConversationIfPresent,
   restoreConversationToCache,
+  restoreConversationToInfiniteCache,
 } from './usePortalQueries';
 
 function makeConv(id: number, title = `대화 ${id}`): ConversationSummary {
@@ -92,5 +98,55 @@ describe('conversation optimistic delete cache helpers', () => {
     const restored = restoreConversationIfPresent(next, snapshot!);
 
     expect(restored).toEqual([conv1]);
+  });
+});
+
+describe('conversation infinite pagination cache helpers', () => {
+  it('여러 페이지의 대화를 중복 ID 없이 순서대로 평탄화한다', () => {
+    const pages: ConversationsPage[] = [
+      { items: [makeConv(3), makeConv(2)], hasMore: true },
+      { items: [makeConv(2), makeConv(1)], hasMore: false },
+    ];
+
+    expect(flattenConversationPages(pages).map((c) => c.id)).toEqual([3, 2, 1]);
+  });
+
+  it('특정 페이지의 대화를 낙관적 삭제 후 실패 시 원래 페이지·위치로 복원한다', () => {
+    const data: InfiniteData<ConversationsPage, number> = {
+      pages: [
+        { items: [makeConv(4), makeConv(3)], hasMore: true },
+        { items: [makeConv(2), makeConv(1)], hasMore: false },
+      ],
+      pageParams: [0, 2],
+    };
+
+    const { next, snapshot } = removeConversationFromInfiniteCache(data, 2);
+    expect(snapshot).toEqual({
+      removedItem: makeConv(2),
+      pageIndex: 1,
+      removedIndex: 0,
+    });
+    expect(flattenConversationPages(next.pages).map((c) => c.id)).toEqual([
+      4, 3, 1,
+    ]);
+
+    const restored = restoreConversationToInfiniteCache(next, snapshot!);
+    expect(flattenConversationPages(restored?.pages).map((c) => c.id)).toEqual([
+      4, 3, 2, 1,
+    ]);
+  });
+
+  it('새 대화를 첫 페이지 맨 앞에 추가하고 기존 페이지의 중복 항목을 제거한다', () => {
+    const data: InfiniteData<ConversationsPage, number> = {
+      pages: [
+        { items: [makeConv(3), makeConv(2)], hasMore: true },
+        { items: [makeConv(1)], hasMore: false },
+      ],
+      pageParams: [0, 2],
+    };
+
+    const updated = prependConversationToInfiniteCache(data, makeConv(1, '갱신'));
+    expect(updated.pages[0].items.map((c) => c.id)).toEqual([1, 3, 2]);
+    expect(updated.pages[1].items).toEqual([]);
   });
 });
