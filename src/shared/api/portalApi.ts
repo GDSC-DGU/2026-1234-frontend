@@ -3,6 +3,8 @@ import {
   ConversationListResponse,
   ConversationSummary,
   CreateConversationRequest,
+  GuideTopic,
+  GuideUsageResponse,
   PortalErrorCode,
   SendMessageRequest,
   SendMessageResponse,
@@ -136,6 +138,59 @@ export async function fetchTodayCafeteria(): Promise<TodayCafeteriaResponse> {
   }
 
   return data as TodayCafeteriaResponse;
+}
+
+// GET /guides/usage (로그인 불필요: 아코봇 사용법 안내, AI·하루 한도와 무관)
+export async function fetchUsageGuide(
+  topic: GuideTopic = 'ALL'
+): Promise<GuideUsageResponse> {
+  const query =
+    topic !== 'ALL' ? `?topic=${encodeURIComponent(topic)}` : '';
+  const url = `${DEFAULT_API_BASE}/guides/usage${query}`;
+  let response: Response;
+  try {
+    response = await fetch(url);
+  } catch (err) {
+    throw new PortalApiError(
+      0,
+      'INTERNAL_ERROR',
+      err instanceof Error ? err.message : 'Network error'
+    );
+  }
+
+  let data: unknown = null;
+  try {
+    data = await response.json();
+  } catch {
+    // ignore non-json error body
+  }
+
+  if (!response.ok) {
+    const errPayload = data as {
+      error?: { code?: PortalErrorCode; message?: string };
+    } | null;
+    const code: PortalErrorCode =
+      errPayload?.error?.code ?? 'INTERNAL_ERROR';
+    const debugMessage =
+      errPayload?.error?.message ?? `HTTP ${response.status}`;
+    throw new PortalApiError(response.status, code, debugMessage);
+  }
+
+  if (
+    typeof data !== 'object' ||
+    data === null ||
+    typeof (data as { markdown?: unknown }).markdown !== 'string' ||
+    !Array.isArray((data as { sections?: unknown }).sections) ||
+    !Array.isArray((data as { examples?: unknown }).examples)
+  ) {
+    throw new PortalApiError(
+      500,
+      'INTERNAL_ERROR',
+      'Invalid usage guide response payload'
+    );
+  }
+
+  return data as GuideUsageResponse;
 }
 
 // GET /conversations

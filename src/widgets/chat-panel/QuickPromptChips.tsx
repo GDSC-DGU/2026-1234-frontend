@@ -9,6 +9,11 @@ export interface QuickPromptChipItem {
 
 const LIVE_QUICK_CHIPS: QuickPromptChipItem[] = [
   {
+    label: '아코봇 사용법',
+    prompt: '아코봇 사용법 알려줘',
+    icon: 'sparkles',
+  },
+  {
     label: '다음 수업 길안내',
     prompt: '다음 수업 가는 길 알려줘',
     icon: 'calendar',

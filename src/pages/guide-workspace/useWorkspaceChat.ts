@@ -5,6 +5,7 @@ import { shouldRequestLocationForChatQuery } from '../../features/geolocation/ch
 import {
   createConversation,
   fetchConversationDetail,
+  fetchUsageGuide,
   PortalApiError,
   sendConversationMessage,
 } from '../../shared/api/portalApi';
@@ -24,7 +25,7 @@ import type { Point } from '../../shared/types/api';
 import type { MessageResponse, UserResponse } from '../../shared/types/portal';
 import type { NavSectionKey } from '../../shared/types/ui';
 import type { ChatMessage } from '../../widgets/chat-panel/ChatPanel';
-import { isMobileViewport } from './constants';
+import { isMobileViewport, USAGE_GUIDE_PROMPT } from './constants';
 import { runGuestCampusQuery } from './runGuestCampusQuery';
 import type {
   AppendAssistantMessageFn,
@@ -308,6 +309,40 @@ export function useWorkspaceChat({
   const handleSendMessage = async (rawText: string) => {
     const text = rawText.trim();
     if (!text) return;
+
+    // 아코봇 사용법 안내 빠른 진입 (비로그인·하루 한도와 무관, AI 호출 없음)
+    if (text === USAGE_GUIDE_PROMPT && !useMock) {
+      const sessionVer = chatSessionVersionRef.current;
+      if (sendingSessionVerRef.current === sessionVer) return;
+      sendingSessionVerRef.current = sessionVer;
+      setMessages((prev) => [
+        ...prev,
+        { id: createId('msg-user'), role: 'user', text },
+      ]);
+      setIsLoading(true);
+      try {
+        const guide = await fetchUsageGuide('ALL');
+        if (sessionVer !== chatSessionVersionRef.current) return;
+        appendAssistantMessage(guide.markdown, {
+          suggestions: guide.examples.length > 0 ? guide.examples : undefined,
+        });
+      } catch (err) {
+        if (sessionVer !== chatSessionVersionRef.current) return;
+        const msg =
+          err instanceof PortalApiError
+            ? err.message
+            : '사용법 안내를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+        appendAssistantMessage(msg, { isError: true });
+      } finally {
+        if (sendingSessionVerRef.current === sessionVer) {
+          sendingSessionVerRef.current = null;
+        }
+        if (sessionVer === chatSessionVersionRef.current) {
+          setIsLoading(false);
+        }
+      }
+      return;
+    }
 
     // 다음 수업 길안내 빠른 진입 (시간표 API는 AI 없이 바로 동작)
     if (text === '다음 수업 가는 길 알려줘') {

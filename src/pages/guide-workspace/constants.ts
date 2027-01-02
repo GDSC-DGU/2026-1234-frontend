@@ -10,7 +10,10 @@ export function isMobileViewport(): boolean {
   return window.matchMedia(MOBILE_VIEWPORT_QUERY).matches;
 }
 
+export const USAGE_GUIDE_PROMPT = '아코봇 사용법 알려줘';
+
 export const LIVE_SUGGESTIONS: PromptSuggestionItem[] = [
+  { label: USAGE_GUIDE_PROMPT, icon: 'sparkles' },
   { label: '다음 수업 가는 길 알려줘', icon: 'calendar' },
   { label: '혜화관에서 신공학관 3층까지 길 알려줘', icon: 'map' },
   { label: '오늘 학생식당 점심 메뉴 알려줘', icon: 'bookmark' },

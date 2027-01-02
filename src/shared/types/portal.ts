@@ -54,6 +54,27 @@ export interface TodayCafeteriaResponse {
   url: string;
 }
 
+export type GuideTopic =
+  | 'ALL'
+  | 'CHAT'
+  | 'NAVIGATION'
+  | 'TIMETABLE'
+  | 'LOCATION'
+  | 'ACCOUNT';
+
+export interface GuideSection {
+  title: string;
+  items: string[];
+}
+
+export interface GuideUsageResponse {
+  topic: GuideTopic;
+  title: string;
+  sections: GuideSection[];
+  examples: string[];
+  markdown: string;
+}
+
 export type ChatMessageRole = 'user' | 'assistant';
 
 export interface CafeteriaMeal {
